@@ -30,8 +30,12 @@ export function cleanEdits(raw) {
   const list = Array.isArray(raw) ? raw : raw ? [raw] : []
   return list
     .slice(0, 12)
-    .filter(e => e && typeof e === 'object' && FIELDS[e.target])
-    .map(e => ({ action: ['add', 'remove'].includes(e.action) ? e.action : 'set', target: e.target, name: text(e.name, 80) ?? '', date: e.date, time: e.time, field: e.field, value: e.value, record: e.record && typeof e.record === 'object' ? e.record : null }))
+    .filter(e => e && typeof e === 'object' && (FIELDS[e.target] || e.target === 'column'))
+    .map(e =>
+      e.target === 'column'
+        ? { action: 'set', target: 'column', column: text(e.column ?? e.name, 60) ?? '', value: text(e.value ?? e.field, 30) ?? '' }
+        : { action: ['add', 'remove'].includes(e.action) ? e.action : 'set', target: e.target, name: text(e.name, 80) ?? '', date: e.date, time: e.time, field: e.field, value: e.value, record: e.record && typeof e.record === 'object' ? e.record : null },
+    )
 }
 
 function findBooking(read, e) {

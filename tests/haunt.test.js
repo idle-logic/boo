@@ -165,3 +165,41 @@ test('raise anything: a CSV round-trips and every row with a name comes out [rai
   const crossed = raise({ headers: ['Name', 'Phone'], rows: [['Wendy Tan', '9654 ~~2210~~ 2219']], kinds: ['name', 'phone'] })
   assert.equal(crossed.records[0].phone, '9654 2219', 'crossed out on paper is left out')
 })
+
+test('a column is corrected from the chat before the hunt [raise-anything 2.1]', async () => {
+  const { correctColumn, kindFromLabel, columnEditFrom, guessKinds } = await import('../web/raise.js')
+  const { cleanEdits } = await import('../web/edits.js')
+
+  // The owner's words become column kinds; anything we don't know is refused.
+  assert.equal(kindFromLabel('notes'), 'note')
+  assert.equal(kindFromLabel('a note'), 'note')
+  assert.equal(kindFromLabel('money'), 'money')
+  assert.equal(kindFromLabel('phone number'), 'phone')
+  assert.equal(kindFromLabel('astrology'), null)
+
+  // A plain sentence is read into a column edit, so it works even when Gemini is busy.
+  assert.deepEqual(columnEditFrom('The Plan column is notes'), { target: 'column', column: 'Plan', value: 'notes' })
+  assert.deepEqual(columnEditFrom('map Balance to money'), { target: 'column', column: 'Balance', value: 'money' })
+  assert.equal(columnEditFrom('how many clients are there?'), null, 'a question is not a column edit')
+  assert.equal(columnEditFrom('The Plan column is a horoscope'), null, 'an unknown kind is not an edit')
+
+  // The correction changes the mapping, matched by the column heading.
+  const headers = ['Member', 'Plan', 'Mobile']
+  const rows = [['Mei Tan', 'Gold 12 months', '9123 4567']]
+  const table = { headers, rows, kinds: guessKinds(headers, rows) }
+  const before = table.kinds[1]
+  const said = correctColumn(table, 'Plan', 'notes')
+  assert.ok(said.ok, said.no)
+  assert.equal(table.kinds[1], 'note', 'the Plan column is a note now')
+  assert.notEqual(table.kinds[1], before === 'note' ? 'x' : before)
+  assert.equal(table.kinds[0], 'name', 'other columns are untouched')
+
+  // Unknown columns and unknown kinds are refused, nothing changes.
+  assert.ok(correctColumn(table, 'Nope', 'notes').no)
+  assert.ok(correctColumn(table, 'Plan', 'horoscope').no)
+
+  // cleanEdits keeps a column edit in the right shape and never trusts extra fields.
+  const [col] = cleanEdits([{ target: 'column', column: 'Plan', value: 'notes', action: 'remove', record: { x: 1 } }])
+  assert.deepEqual(col, { action: 'set', target: 'column', column: 'Plan', value: 'notes' })
+  assert.equal(cleanEdits([{ target: 'column' }])[0].column, '', 'a column edit with no column is emptied, not crash')
+})

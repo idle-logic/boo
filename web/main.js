@@ -13,7 +13,7 @@ import { readWithRules, findingsFor, mergeReading, askGeminiToRead, cleanName } 
 import { idleRecords, crewsFor, move, prove } from './switch.js'
 import { chatBoo, recordsFor, thinkAboutNotes, seance, readPhoto, mapColumnsAi, mapTemplateAi } from './ai.js'
 import { fixClient, fixService, fixProduct, fixStaff } from './habits.js'
-import { parseCsv, guessKinds, guessTarget, raise, findingsFromRaise, cleanFiles, newAppRecords, TARGETS, ROW_LIMIT, SIZE_LIMIT } from './raise.js'
+import { parseCsv, guessKinds, guessTarget, raise, findingsFromRaise, cleanFiles, newAppRecords, correctColumn, columnEditFrom, isXlsx, readXlsx, TARGETS, ROW_LIMIT, SIZE_LIMIT } from './raise.js'
 import { PRESETS, FIELDS, autoMap, exportTo, proveExport, valueOf, headersFrom } from './destinations.js'
 import { certify, sha256 } from './certificate.js'
 import { applyEdits, cleanEdits, storeFrom } from './edits.js'
@@ -1046,6 +1046,9 @@ async function hauntTheNewApp(caught, name) {
 // ------------------------------------------------------------- raise anything: your own data, from any software or paper
 
 let raised = null
+// While the owner is confirming the mapping (before the hunt), this holds the table so a chat
+// correction like "The Plan column is notes" can change a column kind and redraw it.
+let mapping = null
 const KIND_LABEL = { name: 'Name', phone: 'Phone', email: 'Email', date: 'Date', money: 'Money', number: 'Number', note: 'Notes · Boo reads these', category: 'Category', unknown: 'Kept as a note' }
 
 /** "paper-client-book.jpg" → "Paper client book" */
@@ -1073,6 +1076,8 @@ async function sourceFrom(file) {
     return { kind: 'image', name: file.name, mime: 'image/jpeg', data: url.split(',')[1], url }
   }
   if (file.size > SIZE_LIMIT) throw new Error('That file is too big. Try one under 4 MB.')
+  // Excel's .xlsx is read here in the browser too: its first sheet becomes rows, like a CSV.
+  if (isXlsx(file.name)) return { kind: 'table', name: file.name, rows: await readXlsx(file) }
   return { kind: 'table', name: file.name, text: await file.text() }
 }
 
@@ -1129,9 +1134,13 @@ function syncRaised() {
   store.changed()
 }
 
-/** What each column holds, and where the rows go. The owner can change the destination with one tap. */
+/**
+ * What each column holds, and where the rows go. The owner can change the destination with one tap,
+ * or correct a column from the chat ("The Plan column is notes"). The Next button is kept across redraws.
+ */
 function renderColumns(table) {
   const shown = shownColumns(table)
+  const next = $('raise').querySelector('.h-next')
   $('raise').innerHTML = `<p class="h-eyebrow">What each column holds ${gem(Boolean(table.model), table.model)}</p>
     <h2>Each row is ${an(esc(table.recordKind))}</h2>
     <p class="h-goes">Goes into Idle as <span class="h-targets">${Object.entries(TARGETS)
@@ -1140,15 +1149,15 @@ function renderColumns(table) {
     <ul class="h-cols">${shown
       .map(i => `<li><b>${esc(table.headers[i])}</b><span class="arrow" aria-hidden="true">→</span><em>${KIND_LABEL[table.kinds[i]]}</em><small>${esc(table.rows.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ').slice(0, 70))}</small></li>`)
       .join('')}</ul>
-    ${table.headers.length > shown.length ? `<p class="h-hint">+${table.headers.length - shown.length} more columns, kept as notes on each ${esc(table.recordKind)}.</p>` : ''}`
+    ${table.headers.length > shown.length ? `<p class="h-hint">+${table.headers.length - shown.length} more columns, kept as notes on each ${esc(table.recordKind)}.</p>` : ''}
+    <p class="h-hint">Wrong? Tell Boo, like "the Plan column is notes".</p>`
+  if (next) $('raise').appendChild(next)
   $('raise')
     .querySelectorAll('[data-target]')
     .forEach(b =>
       b.addEventListener('click', () => {
         table.target = b.dataset.target
-        const next = $('raise').querySelector('.h-next')
         renderColumns(table)
-        if (next) $('raise').appendChild(next)
       }),
     )
 }
@@ -1168,7 +1177,7 @@ async function raiseFlow(src) {
     table = await readPhoto({ mime: src.mime, data: src.data })
     if (!table) return raiseFailed("The spirits couldn't read this one. Try a sharper photo, or a CSV.")
   } else {
-    const rows = parseCsv(src.text)
+    const rows = src.rows ?? parseCsv(src.text)
     if (rows.length < 2) return raiseFailed('That file has no rows to raise.')
     const [headers, ...body] = rows
     table = { headers, rows: body.slice(0, ROW_LIMIT), kinds: guessKinds(headers, body), recordKind: 'record', capped: body.length > ROW_LIMIT }
@@ -1194,10 +1203,12 @@ async function raiseFlow(src) {
   }
   table.target = table.target ?? guessTarget(table.headers, table.rows)
   if (!table.kinds.includes('name')) table.kinds[0] = 'name'
+  mapping = table
   renderColumns(table)
   show('raise')
   ui.now(`These are ${table.recordKind}s`, `Going into Idle as ${TARGETS[table.target].label}`, { wait: true })
   await nextButton('raise', 'Next: find what is hidden')
+  mapping = null
 
   const r = raise(table)
   raised = { name: table.title || titleOf(src.name), kind: table.recordKind, target: table.target, table, found: r.found }
@@ -1403,7 +1414,19 @@ function act(out) {
     notes.push(said)
     notes.applied = said.startsWith('Changed')
   }
-  const edits = cleanEdits(out.edits).map(e => (['client', 'booking'].includes(e.target) ? { ...e, name: cleanName(e.name) } : e))
+  const all = cleanEdits(out.edits).map(e => (['client', 'booking'].includes(e.target) ? { ...e, name: cleanName(e.name) } : e))
+  // Before the hunt, "The Plan column is notes" changes the mapping, not a record.
+  for (const e of all.filter(e => e.target === 'column')) {
+    if (!mapping) {
+      notes.push('The columns are set now. Tell me which client, service or item to fix instead.')
+      continue
+    }
+    const said = correctColumn(mapping, e.column, e.value)
+    if (said.ok) renderColumns(mapping)
+    notes.applied ||= Boolean(said.ok)
+    notes.push(said.ok ? `Done: ${said.ok}` : `Not changed: ${said.no}`)
+  }
+  const edits = all.filter(e => e.target !== 'column')
   if (!edits.length) return notes
   if (!read) {
     pendingEdits.push(...edits)
@@ -1449,6 +1472,10 @@ function changeDecision(change) {
 }
 
 function recordsNow() {
+  if (mapping) {
+    // Before the hunt: the owner is confirming the column mapping and may correct it.
+    return JSON.stringify({ what: `confirming the columns of ${mapping.recordKind}s before the hunt`, columns: mapping.headers.map((h, i) => ({ header: h, kind: mapping.kinds[i], examples: mapping.rows.slice(0, 2).map(r => r[i]).filter(Boolean) })), rows: mapping.rows.length })
+  }
   if (raised) {
     const out = { what: `${raised.kind}s, going into Idle as ${TARGETS[raised.target].label}`, counts: { rowsIn: raised.table.rows.length, records: raisedRecords().length }, yourData: { headers: raised.table.headers, rows: raised.table.rows.slice(0, 200) }, cleaned: raisedRecords().map(({ row, ...r }) => r) }
     if (stage === 'done') out.newApp = JSON.parse(recordsFor(store))
@@ -1482,6 +1509,9 @@ $('chat-form').addEventListener('submit', async e => {
   reply.innerHTML = `<b>You:</b> ${esc(message)}<br><i>Boo is thinking...</i>`
   const open = findings && ['touring', 'found', 'deciding', 'cleaning'].includes(stage)
   const out = await chatBoo({ message, stage: STAGES[stage], decisions: open ? findings : [], records: recordsNow() })
+  // Before the hunt, read a column correction straight from the message so it works even when Gemini is busy.
+  const ruleCol = mapping ? columnEditFrom(message) : null
+  if (ruleCol && !(out.edits ?? []).some(e => e?.target === 'column')) out.edits = [...(Array.isArray(out.edits) ? out.edits : out.edits ? [out.edits] : []), ruleCol]
   const note = honest(out.reply, act(out)).join(' · ')
   reply.innerHTML = `<b>You:</b> ${esc(message)}<br><b>Boo ${gem(true, out.model)}:</b> ${esc(out.reply)}${note ? `<br><em>${esc(note)}</em>` : ''}`
   speak(out.reply, 5000)

@@ -41,7 +41,202 @@ export function toCsv(rows) {
   return rows.map(r => r.map(q).join(',')).join('\n') + '\n'
 }
 
+/** Does the name look like a spreadsheet Excel saved (.xlsx)? Old .xls is a different, binary format. */
+export function isXlsx(name) {
+  return /\.xlsx$/i.test(String(name ?? ''))
+}
+
+// An .xlsx file is a ZIP of XML parts. We read it in the browser with no library:
+// unzip the parts we need with the built-in DecompressionStream, then pull the
+// first sheet's cells out of the XML. Shared numbers and text live in side files.
+
+/** One stored entry out of a ZIP: its name and raw (still-compressed or stored) bytes. */
+function zipEntries(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const dec = new TextDecoder()
+  // Find the end-of-central-directory record from the back (it may have a trailing comment).
+  let eocd = -1
+  for (let i = bytes.length - 22; i >= 0; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocd = i
+      break
+    }
+  }
+  if (eocd < 0) throw new Error('not a zip')
+  const count = view.getUint16(eocd + 10, true)
+  let p = view.getUint32(eocd + 16, true)
+  const entries = []
+  for (let n = 0; n < count && p + 46 <= bytes.length; n++) {
+    if (view.getUint32(p, true) !== 0x02014b50) break
+    const method = view.getUint16(p + 10, true)
+    const compSize = view.getUint32(p + 20, true)
+    const nameLen = view.getUint16(p + 28, true)
+    const extraLen = view.getUint16(p + 30, true)
+    const commentLen = view.getUint16(p + 32, true)
+    const localOff = view.getUint32(p + 42, true)
+    const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen))
+    // The local header has its own name/extra lengths; data starts after them.
+    const lNameLen = view.getUint16(localOff + 26, true)
+    const lExtraLen = view.getUint16(localOff + 28, true)
+    const dataAt = localOff + 30 + lNameLen + lExtraLen
+    entries.push({ name, method, data: bytes.subarray(dataAt, dataAt + compSize) })
+    p += 46 + nameLen + extraLen + commentLen
+  }
+  return entries
+}
+
+/** Inflate (or pass through) one entry's bytes to text, using the browser's built-in decompressor. */
+async function entryText(entry) {
+  if (entry.method === 0) return new TextDecoder().decode(entry.data)
+  if (entry.method !== 8) throw new Error('unsupported zip compression')
+  const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+  return new Response(stream).text()
+}
+
+/** "A1" or "BC12" → a zero-based column index (the letters only). */
+function columnIndex(ref) {
+  const letters = String(ref ?? '').match(/^[A-Z]+/)?.[0] ?? ''
+  let n = 0
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64)
+  return n - 1
+}
+
+/** Read the first worksheet of an .xlsx into rows of strings, the same shape parseCsv returns. */
+export async function readXlsx(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input instanceof ArrayBuffer ? input : await input.arrayBuffer())
+  const entries = zipEntries(bytes)
+  const byName = name => entries.find(e => e.name === name)
+  const parse = text => new DOMParser().parseFromString(text, 'application/xml')
+
+  // The workbook lists sheets in order; the first one's file is found through the relationships.
+  const first = byName('xl/workbook.xml')
+  if (!first) throw new Error('That .xlsx has no workbook.')
+  const wb = parse(await entryText(first))
+  const sheetEl = wb.getElementsByTagName('sheet')[0]
+  if (!sheetEl) throw new Error('That .xlsx has no sheets.')
+  const rid = sheetEl.getAttribute('r:id') || sheetEl.getAttribute('id')
+  let sheetPath = 'xl/worksheets/sheet1.xml'
+  const relsEntry = byName('xl/_rels/workbook.xml.rels')
+  if (relsEntry && rid) {
+    const rels = parse(await entryText(relsEntry))
+    for (const rel of rels.getElementsByTagName('Relationship')) {
+      if (rel.getAttribute('Id') === rid) {
+        const t = rel.getAttribute('Target').replace(/^\//, '')
+        sheetPath = t.startsWith('xl/') ? t : `xl/${t}`
+        break
+      }
+    }
+  }
+  const sheetEntry = byName(sheetPath) || byName('xl/worksheets/sheet1.xml')
+  if (!sheetEntry) throw new Error('That .xlsx has no first sheet.')
+
+  // Text cells point into the shared strings table by index; read it if present.
+  const sharedEntry = byName('xl/sharedStrings.xml')
+  const shared = []
+  if (sharedEntry) {
+    const ss = parse(await entryText(sharedEntry))
+    for (const si of ss.getElementsByTagName('si')) {
+      // A string can be split across runs; join every text node under this entry.
+      shared.push(Array.from(si.getElementsByTagName('t')).map(t => t.textContent).join(''))
+    }
+  }
+
+  const sheet = parse(await entryText(sheetEntry))
+  const rows = []
+  for (const rowEl of sheet.getElementsByTagName('row')) {
+    const cells = []
+    let width = 0
+    for (const cEl of rowEl.getElementsByTagName('c')) {
+      const at = cEl.getAttribute('r') ? columnIndex(cEl.getAttribute('r')) : width
+      const type = cEl.getAttribute('t')
+      let value = ''
+      if (type === 'inlineStr') {
+        value = Array.from(cEl.getElementsByTagName('t')).map(t => t.textContent).join('')
+      } else {
+        const v = cEl.getElementsByTagName('v')[0]
+        const raw = v ? v.textContent : ''
+        value = type === 's' ? shared[Number(raw)] ?? '' : raw
+      }
+      cells[at] = String(value ?? '')
+      width = at + 1
+    }
+    for (let i = 0; i < cells.length; i++) cells[i] ??= ''
+    rows.push(cells)
+  }
+  // Trailing empty columns (short rows padded) and all-blank rows, like parseCsv drops.
+  const widest = rows.reduce((m, r) => Math.max(m, r.length), 0)
+  return rows.map(r => Array.from({ length: widest }, (_, i) => r[i] ?? '')).filter(r => r.some(c => c.trim() !== ''))
+}
+
 /** A first guess at each column from its heading and values, used until Gemini answers (or if it can't). */
+
+/** The kinds a column can be, with the words the owner might use for each. */
+export const KINDS = ['name', 'phone', 'email', 'date', 'money', 'number', 'note', 'category', 'unknown']
+const KIND_WORDS = {
+  name: ['name', 'who', 'person', 'client', 'customer', 'member', 'patient', 'item', 'product', 'service'],
+  phone: ['phone', 'mobile', 'number', 'tel', 'cell', 'contact'],
+  email: ['email', 'mail', 'e-mail'],
+  date: ['date', 'day', 'when', 'joined', 'visit'],
+  money: ['money', 'price', 'amount', 'cost', 'fee', 'paid', 'dollar', 'dollars', 'balance', 'credit'],
+  number: ['number', 'count', 'quantity', 'qty'],
+  note: ['note', 'notes', 'comment', 'comments', 'remark', 'remarks', 'memo', 'detail', 'details', 'description'],
+  category: ['category', 'categories', 'type', 'group', 'section', 'kind', 'tag', 'tags'],
+  unknown: ['unknown', 'ignore', 'skip', 'nothing', 'other', 'leave out', 'kept as a note', 'a note'],
+}
+
+/**
+ * Read a column correction out of a plain sentence, so it works even when Gemini is busy.
+ * "The Plan column is notes" / "Plan is a note" / "map Notes to money" → { column, value } or null.
+ */
+export function columnEditFrom(message) {
+  const t = String(message ?? '').trim()
+  if (!t) return null
+  const patterns = [
+    /(?:the\s+)?["“']?(.+?)["”']?\s+column\s+(?:is|should be|=|->|means?|holds?)\s+(?:an?\s+|the\s+)?(.+)/i,
+    /(?:column\s+)?["“']?(.+?)["”']?\s+is\s+(?:an?\s+|the\s+)?(.+?)\s+column/i,
+    /(?:map|set|mark|make|treat)\s+(?:the\s+)?["“']?(.+?)["”']?\s+(?:column\s+)?(?:as|to|=)\s+(?:an?\s+|the\s+)?(.+)/i,
+  ]
+  for (const re of patterns) {
+    const m = t.match(re)
+    if (m) {
+      const column = m[1].replace(/["“”']/g, '').trim()
+      const value = m[2].replace(/["“”'.?!]/g, '').trim()
+      if (column && value && kindFromLabel(value)) return { target: 'column', column, value }
+    }
+  }
+  return null
+}
+
+/** Turn a word the owner used ("notes", "money", "a date") into a column kind, or null if none fits. */
+export function kindFromLabel(label) {
+  const t = String(label ?? '').toLowerCase().trim()
+  if (!t) return null
+  if (KINDS.includes(t)) return t
+  // Longest word first, so "a note" beats "note" only when it is more specific; exact-ish word wins.
+  for (const kind of KINDS) if (KIND_WORDS[kind].some(w => t === w || t === `${w}s` || t === `a ${w}` || t === `an ${w}`)) return kind
+  for (const kind of KINDS) if (KIND_WORDS[kind].some(w => new RegExp(`\\b${w}s?\\b`).test(t))) return kind
+  return null
+}
+
+/**
+ * Correct one column's kind before the hunt, the way the owner says it in the chat
+ * ("The Plan column is notes"). The header is matched by its words, the kind by the owner's word.
+ * Returns { ok } with a plain sentence, or { no } if the column or kind is not understood.
+ * Nothing changes unless both are found.
+ */
+export function correctColumn(table, header, label) {
+  const want = String(header ?? '').toLowerCase().trim()
+  if (!want) return { no: 'Which column?' }
+  const i = table.headers.findIndex(h => String(h).toLowerCase().trim() === want)
+  const at = i >= 0 ? i : table.headers.findIndex(h => String(h).toLowerCase().includes(want))
+  if (at < 0) return { no: `There is no column called “${header}”.` }
+  const kind = kindFromLabel(label)
+  if (!kind) return { no: `I don't know the column kind “${label}”.` }
+  if (table.kinds[at] === kind) return { ok: `The ${table.headers[at]} column is already a ${kind}.` }
+  table.kinds[at] = kind
+  return { ok: `The ${table.headers[at]} column is a ${kind} now.` }
+}
+
 /** Where raised records go in the new app. */
 export const TARGETS = {
   clients: { label: 'Clients', one: 'client', page: 'clients', form: 'client', list: 'clients' },
