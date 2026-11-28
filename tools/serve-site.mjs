@@ -24,6 +24,7 @@ const types = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.csv': 'text/csv',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
 }

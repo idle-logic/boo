@@ -25,6 +25,16 @@ export const PRESETS = [
   { id: 'mailchimp', label: 'Mailchimp audience', target: 'clients', headers: ['Email Address', 'First Name', 'Last Name', 'Phone Number', 'Tags'] },
   { id: 'shopify-products', label: 'Shopify products', target: 'products', headers: ['Handle', 'Title', 'Body (HTML)', 'Type', 'Tags', 'Published', 'Variant SKU', 'Variant Price', 'Variant Inventory Qty'] },
   { id: 'menu', label: 'Online menu (name, price, section)', target: 'products', headers: ['Item Name', 'Price', 'Section', 'Description', 'Dietary'] },
+  // Square customers - https://squareup.com/help/us/en/article/6632-import-customers-online
+  { id: 'square-customers', label: 'Square customers', target: 'clients', headers: ['First Name', 'Last Name', 'Email', 'Phone', 'Address', 'City', 'State', 'ZIP', 'Country', 'Date of Birth', 'Notes'] },
+  // Square items - https://squareup.com/help/gb/en/article/5153-import-items-online
+  { id: 'square-items', label: 'Square items', target: 'products', headers: ['Item Name', 'SKU', 'Category', 'Price', 'Description', 'Image URL', 'Enabled Location'] },
+  // HubSpot contacts - https://knowledge.hubspot.com/import-and-export/download-example-import-file
+  { id: 'hubspot-contacts', label: 'HubSpot contacts', target: 'clients', headers: ['First Name', 'Last Name', 'Email', 'Phone', 'Mobile Phone', 'Company Name', 'Website', 'Notes'] },
+  // QuickBooks customers - https://quickbooks.intuit.com/learn-support/en-uk/help-article/customer-list/import-customers-suppliers-email-contacts-online/L12erg8Db_GB_en_GB
+  { id: 'quickbooks-customers', label: 'QuickBooks customers', target: 'clients', headers: ['Name', 'First Name', 'Last Name', 'Email', 'Phone', 'Mobile', 'Company Name', 'Bill Address', 'Notes'] },
+  // Mindbody clients - https://docs.gymdesk.com/en/help/docs/mindbodyexports (Mailing Lists report)
+  { id: 'mindbody-clients', label: 'Mindbody clients', target: 'clients', headers: ['Client Name', 'Email', 'Phone', 'Address', 'City', 'State/Province', 'ZIP/Postal Code', 'Country', 'Member Status', 'Join Date', 'Next Autopay Date', 'Payment Amount', 'Pricing Option', 'Notes'] },
 ]
 
 /** A heading to a field, by its words. Returns '' when unsure (the column is left blank). */

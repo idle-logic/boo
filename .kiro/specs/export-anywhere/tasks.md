@@ -25,6 +25,6 @@
   - From the last card and the afterlife card; download named after the destination
   - _Requirements: 3.3_
 
-- [ ] 7. More presets
+- [x] 7. More presets
   - Square customers and items, HubSpot contacts, Mindbody clients, QuickBooks customers, each checked against that app's current import page
   - _Requirements: 1.1_
