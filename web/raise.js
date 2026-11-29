@@ -50,38 +50,30 @@ export function isXlsx(name) {
 // unzip the parts we need with the built-in DecompressionStream, then pull the
 // first sheet's cells out of the XML. Shared numbers and text live in side files.
 
-/** One stored entry out of a ZIP: its name and raw (still-compressed or stored) bytes. */
+/** One stored entry out of a ZIP: its name and raw (still-compressed or stored) bytes.
+ * We walk the local file headers from the front rather than trusting the central
+ * directory's offsets, which some writers record incorrectly. Each local header carries
+ * its own name, method and compressed size (xlsx never uses streaming data descriptors). */
 function zipEntries(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const dec = new TextDecoder()
-  // Find the end-of-central-directory record from the back (it may have a trailing comment).
-  let eocd = -1
-  for (let i = bytes.length - 22; i >= 0; i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i
-      break
-    }
-  }
-  if (eocd < 0) throw new Error('not a zip')
-  const count = view.getUint16(eocd + 10, true)
-  let p = view.getUint32(eocd + 16, true)
   const entries = []
-  for (let n = 0; n < count && p + 46 <= bytes.length; n++) {
-    if (view.getUint32(p, true) !== 0x02014b50) break
-    const method = view.getUint16(p + 10, true)
-    const compSize = view.getUint32(p + 20, true)
-    const nameLen = view.getUint16(p + 28, true)
-    const extraLen = view.getUint16(p + 30, true)
-    const commentLen = view.getUint16(p + 32, true)
-    const localOff = view.getUint32(p + 42, true)
-    const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen))
-    // The local header has its own name/extra lengths; data starts after them.
-    const lNameLen = view.getUint16(localOff + 26, true)
-    const lExtraLen = view.getUint16(localOff + 28, true)
-    const dataAt = localOff + 30 + lNameLen + lExtraLen
+  let p = 0
+  while (p + 30 <= bytes.length && view.getUint32(p, true) === 0x04034b50) {
+    const flags = view.getUint16(p + 6, true)
+    const method = view.getUint16(p + 8, true)
+    const compSize = view.getUint32(p + 18, true)
+    const nameLen = view.getUint16(p + 26, true)
+    const extraLen = view.getUint16(p + 28, true)
+    const name = dec.decode(bytes.subarray(p + 30, p + 30 + nameLen))
+    const dataAt = p + 30 + nameLen + extraLen
+    // Bit 3 means the sizes live in a trailing data descriptor instead of the header.
+    // xlsx does not use it; if we ever meet it, stop rather than read a wrong length.
+    if (flags & 0x08) break
     entries.push({ name, method, data: bytes.subarray(dataAt, dataAt + compSize) })
-    p += 46 + nameLen + extraLen + commentLen
+    p = dataAt + compSize
   }
+  if (!entries.length) throw new Error('not a zip')
   return entries
 }
 
@@ -89,8 +81,26 @@ function zipEntries(bytes) {
 async function entryText(entry) {
   if (entry.method === 0) return new TextDecoder().decode(entry.data)
   if (entry.method !== 8) throw new Error('unsupported zip compression')
-  const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Response(stream).text()
+  // Feed the raw deflate bytes through the browser's decompressor and read the chunks back
+  // by hand. (Wrapping the stream in a Response can report "Failed to fetch" in some engines.)
+  const ds = new DecompressionStream('deflate-raw')
+  const reader = ds.readable.getReader()
+  const writer = ds.writable.getWriter()
+  // Write and read at the same time: close() only resolves once the reader has drained,
+  // so push the bytes in, then pull chunks out until the stream ends.
+  const pump = (async () => { await writer.write(entry.data); await writer.close() })()
+  const chunks = []
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    chunks.push(value)
+  }
+  await pump
+  const total = chunks.reduce((n, c) => n + c.length, 0)
+  const out = new Uint8Array(total)
+  let at = 0
+  for (const c of chunks) (out.set(c, at), (at += c.length))
+  return new TextDecoder().decode(out)
 }
 
 /** "A1" or "BC12" → a zero-based column index (the letters only). */

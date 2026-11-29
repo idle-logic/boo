@@ -38,6 +38,25 @@ export function cleanEdits(raw) {
     )
 }
 
+/**
+ * A record by the name the owner used. "Elaira" finds "Elaira Piercing" when she is the only
+ * Elaira; if two records fit, Boo asks which one instead of guessing.
+ * Returns the record, { many: [names] }, or null.
+ */
+export function findByName(list, name) {
+  const exact = list.filter(x => same(x.name, name))
+  if (exact.length === 1) return exact[0]
+  const words = String(name ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return null
+  const fits = list.filter(x => {
+    const has = String(x.name ?? '').toLowerCase().split(/[\s\-'’.,()]+/).filter(Boolean)
+    return words.every(w => has.some(h => h === w || (w.length >= 3 && h.startsWith(w))))
+  })
+  if (fits.length === 1) return fits[0]
+  return fits.length ? { many: fits.slice(0, 4).map(x => x.name) } : null
+}
+const whichOf = (kind, many) => `Which ${kind}: ${many.join(' or ')}?`
+
 function findBooking(read, e) {
   const hits = read.bookings.filter(b => same(b.client, e.name) && (!date(e.date) || b.date === date(e.date)) && (!time(e.time) || b.time === time(e.time)))
   return hits.length === 1 ? hits[0] : hits.length ? 'many' : null
@@ -94,6 +113,9 @@ function applyOne(read, e) {
   }
 
   if (e.target === 'booking') {
+    const who = findByName(read.clients, e.name)
+    if (who?.many) return { no: whichOf('client', who.many) }
+    if (who) e = { ...e, name: who.name }
     const b = findBooking(read, e)
     if (b === 'many') return { no: `${e.name} has more than one booking. Which date?` }
     if (!b) return { no: `No booking found for ${e.name}` }
@@ -107,7 +129,8 @@ function applyOne(read, e) {
     return { ok: `${b.client}'s booking: ${e.field} is now ${v}` }
   }
 
-  const r = list.find(x => same(x.name, e.name))
+  const r = findByName(list, e.name)
+  if (r?.many) return { no: whichOf(e.target, r.many) }
   if (!r) return { no: `There is no ${e.target} called ${e.name}` }
   if (e.action === 'remove') {
     list.splice(list.indexOf(r), 1)

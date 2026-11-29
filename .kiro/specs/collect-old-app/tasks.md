@@ -23,4 +23,5 @@
   - _Requirements: 4.1, 4.2_
 
 - [x] 6. Skip missing screens with a caption
+  - Every part goes through `reach()`: name a missing part as skipped and read the rest
   - _Requirements: 1.4_

@@ -307,3 +307,32 @@ test('the swarm shares the work and waits for what a record depends on [swarm-mi
   assert.equal(pkg.ready(pkg.list[0], empty), false, 'a package waits for its client')
   assert.equal(pkg.ready(pkg.list[0], { ...empty, clients: [{ name: pkg.list[0].Client }] }), true)
 })
+
+// ------------------------------------------------------------- the server keeps nothing
+
+test('the server never writes an upload to disk or keeps it between calls [raise-anything 4.4]', async () => {
+  // 1. Structural: none of the three server entry points import or call a file-write API,
+  //    so an uploaded CSV, photo or note cannot land on disk. A new write here fails this.
+  const writeApi = /\b(writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|mkdir|mkdirSync|openSync)\b/
+  for (const f of ['netlify/functions/ai.mjs', 'tools/serve-site.mjs', 'src/agent/ai.js']) {
+    const src = readFileSync(file(f), 'utf-8')
+    assert.doesNotMatch(src, writeApi, `${f} must not write anything to disk`)
+  }
+
+  // 2. Behavioural: cleaning a photo request returns only the mime and data it was given,
+  //    a fresh plain object with no reference back to the caller's input and no leftover keys.
+  const { cleanReadImageRequest } = await import('../src/agent/ai.js')
+  const input = { mime: 'image/png', data: 'AAAA', secret: 'should be dropped', path: '/etc/passwd' }
+  const cleaned = cleanReadImageRequest(input)
+  assert.deepEqual(cleaned, { mime: 'image/png', data: 'AAAA' }, 'only the image is kept; extra fields are dropped')
+  assert.notStrictEqual(cleaned, input, 'a new object, not the caller’s')
+  assert.equal(cleanReadImageRequest({ mime: 'image/gif', data: 'AAAA' }), null, 'an unknown image type is refused')
+
+  // 3. No carry-over: two calls with different data never leak one into the other, because
+  //    the cleaner holds no state. If it ever cached, the second result would show the first.
+  const one = cleanReadImageRequest({ mime: 'image/jpeg', data: 'ONEONE' })
+  const two = cleanReadImageRequest({ mime: 'image/webp', data: 'TWOTWO' })
+  assert.equal(one.data, 'ONEONE')
+  assert.equal(two.data, 'TWOTWO')
+  assert.equal(cleanReadImageRequest({ mime: 'image/png', data: 'AAAA' }).data, 'AAAA', 'still only this call’s bytes')
+})

@@ -114,7 +114,7 @@ export function coverage() {
     for (const line of readFileSync(p, 'utf-8').split('\n')) {
       const r = /^### Requirement (\d+)/.exec(line)
       if (r) req = Number(r[1])
-      const c = /^(\d+)\. (WHEN|IF|WHILE)\b/.exec(line)
+      const c = /^(\d+)\. (WHEN|IF|WHILE|THE|WHERE|FOR)\b/.exec(line)
       if (c && req) criteria.push({ id: `${spec} ${req}.${c[1]}`, text: line.slice(c[0].length - c[2].length) })
     }
   }

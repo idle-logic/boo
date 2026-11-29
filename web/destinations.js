@@ -33,8 +33,6 @@ export const PRESETS = [
   { id: 'hubspot-contacts', label: 'HubSpot contacts', target: 'clients', headers: ['First Name', 'Last Name', 'Email', 'Phone', 'Mobile Phone', 'Company Name', 'Website', 'Notes'] },
   // QuickBooks customers - https://quickbooks.intuit.com/learn-support/en-uk/help-article/customer-list/import-customers-suppliers-email-contacts-online/L12erg8Db_GB_en_GB
   { id: 'quickbooks-customers', label: 'QuickBooks customers', target: 'clients', headers: ['Name', 'First Name', 'Last Name', 'Email', 'Phone', 'Mobile', 'Company Name', 'Bill Address', 'Notes'] },
-  // Mindbody clients - https://docs.gymdesk.com/en/help/docs/mindbodyexports (Mailing Lists report)
-  { id: 'mindbody-clients', label: 'Mindbody clients', target: 'clients', headers: ['Client Name', 'Email', 'Phone', 'Address', 'City', 'State/Province', 'ZIP/Postal Code', 'Country', 'Member Status', 'Join Date', 'Next Autopay Date', 'Payment Amount', 'Pricing Option', 'Notes'] },
 ]
 
 /** A heading to a field, by its words. Returns '' when unsure (the column is left blank). */

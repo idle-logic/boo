@@ -709,7 +709,7 @@ fieldset.idl-field legend { margin-bottom: 4px; }
 .ext::after { content: 'Ask Boo'; position: absolute; right: 40px; top: 50%; transform: translateY(-50%); font: 600 12px 'DM Sans', system-ui, sans-serif; color: #6d4dff; white-space: nowrap; }
 .boo-home { width: 34px; height: 26px; align-self: center; margin-left: auto; margin-right: 70px; }
 .has-badge .h-chat { padding-bottom: 0; }
-@media (max-width: 900px) { .pop { position: fixed; top: auto; bottom: 16px; left: 16px !important; right: 16px !important; width: auto; transform: none !important; } .h-chapters li span { font-size: 9px !important; } }
+@media (max-width: 900px) { .pop { position: fixed; top: auto; bottom: 16px; left: 16px !important; right: 16px !important; width: auto; transform: none !important; } .pop[data-pos='center'] > .h-start { margin-left: auto; margin-right: auto; } .h-chapters li span { font-size: 9px !important; } }
 
 /* Gemini working in the background */
 .gem-chip { position: absolute; z-index: 1430; top: 86px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 99px; font: 700 12px 'DM Sans', system-ui, sans-serif; color: #fff; background: linear-gradient(90deg, #4285f4, #9b6bff, #d96570); background-size: 200% 100%; animation: shimmer 2.4s linear infinite; box-shadow: 0 6px 16px rgba(60, 40, 140, 0.3); white-space: nowrap; }
@@ -867,14 +867,16 @@ body:has(#chat-pop:not([hidden])) .boo-bubble, body:has(#chat-pop:not([hidden]))
 .h-proof-lines .ok { color: #0b5c3f; }
 .h-proof-lines .bad { color: #b3122a; }
 .h-wide { width: 100%; margin-top: 8px; }
-.h-samples { flex-wrap: wrap; }
-.h-samples button { flex: 1 1 30%; }
+.h-samples { flex-wrap: wrap; align-items: stretch; }
+/* Each sample owns its 44px touch height as its own flex box, so a single button wrapped
+   onto the last line is not left shorter than 44px by the parent's cross-axis sizing. */
+.h-samples button { flex: 1 1 30%; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; }
 
 /* ------------------------------------------------------------- phone support: 390�844 viewport */
 
 @media (max-width: 390px) {
   /* Browser and viewport */
-  .browser { margin: 0 8px; width: 100%; max-width: 100%; border-radius: 0; }
+  .browser { margin: 0 8px; width: calc(100% - 16px); max-width: calc(100% - 16px); border-radius: 0; }
   .viewport { flex-direction: column; }
   .pane { min-height: 70vh; }
   

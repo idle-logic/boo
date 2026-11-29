@@ -203,3 +203,66 @@ test('a column is corrected from the chat before the hunt [raise-anything 2.1]',
   assert.deepEqual(col, { action: 'set', target: 'column', column: 'Plan', value: 'notes' })
   assert.equal(cleanEdits([{ target: 'column' }])[0].column, '', 'a column edit with no column is emptied, not crash')
 })
+
+test('when Gemini is unavailable, the unclear notes are kept for the owner to explain [find-workarounds 2.5]', async () => {
+  const { thinkAboutNotes, callAi } = await import('../web/ai.js')
+  // The rules set aside the notes no rule can read; these are what Boo must ask about.
+  const unclear = read.clients.flatMap(c => (c.unclear ?? []).map(text => ({ src: c.src, text })))
+  assert.ok(unclear.length >= 1, 'there are notes only the owner (or AI) can explain')
+
+  const real = globalThis.fetch
+  // A free tier that stays busy: every try is a 503, so callAi gives up and returns null.
+  let tries = 0
+  globalThis.fetch = async () => { tries++; return { ok: false, status: 503, json: async () => ({}) } }
+  try {
+    assert.equal(await callAi('/api/think-about', {}, { timeoutMs: 50 }), null, 'a busy server reads as null')
+    const out = await thinkAboutNotes({ unclear, needs: 'money', found: [] })
+    assert.equal(out, null, 'no AI reading: Boo must ask the owner instead of inventing a meaning')
+    assert.ok(tries >= 2, 'it tried and then fell back, rather than stopping')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
+test('the séance says the line is crackly and asks again when Gemini is busy [seance-and-afterlife 1.5]', async () => {
+  const { seance, seanceReply, SEANCE_BUSY } = await import('../web/ai.js')
+  const real = globalThis.fetch
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) })
+  try {
+    const out = await seance({ message: 'how many customers did you have?', history: [], records: '{}', found: [] })
+    assert.equal(out, null, 'a busy server means the ghost got no reply')
+    // The owner sees a crackly line that invites another try, never silence or an invented answer.
+    assert.equal(seanceReply(out), SEANCE_BUSY)
+    assert.match(seanceReply(out), /crackl/i)
+    assert.match(seanceReply(out), /again/i)
+  } finally {
+    globalThis.fetch = real
+  }
+  // A real reply is used as-is, so the crackly line only shows when there is nothing to say.
+  assert.equal(seanceReply({ reply: 'I had 42 regulars.' }), 'I had 42 regulars.')
+})
+
+test('reading customers slows for the first few, then reads the rest at a glance [collect-old-app 2.2]', async () => {
+  const { readPace, SLOW_CUSTOMERS } = await import('../web/survey.js')
+  // The first few take real cursor time so the owner can watch Boo work.
+  for (let i = 0; i < SLOW_CUSTOMERS; i++) assert.ok(readPace(i) > 0, `customer ${i} is read slowly`)
+  // Everyone after that is instant, so the whole phase stays short even with 42 customers.
+  assert.equal(readPace(SLOW_CUSTOMERS), 0)
+  assert.equal(readPace(41), 0)
+  // The slow pace scales with the demo speed, and the fast pace stays instant.
+  assert.ok(readPace(0, 2) > readPace(0, 1))
+  assert.equal(readPace(10, 5), 0)
+})
+
+test('a missing screen is named as skipped, and the rest are still read [collect-old-app 1.4]', async () => {
+  const { partsToRead, PARTS } = await import('../web/survey.js')
+  // An old app with no Reports or Settings screen: Boo reads what is there and names the gaps.
+  const present = new Set(['Customers', 'Services', 'Staff', 'Appointments'])
+  const { read: got, skipped } = partsToRead(PARTS, part => present.has(part))
+  assert.deepEqual(got, ['Customers', 'Services', 'Staff', 'Appointments'])
+  assert.deepEqual(skipped, ['Reports', 'Settings'], 'the missing parts are named, not silently dropped')
+  // Nothing stops the walk: every part is accounted for as either read or skipped.
+  assert.equal(got.length + skipped.length, PARTS.length)
+  // When every screen is there, nothing is skipped.
+  assert.deepEqual(partsToRead(PARTS, () => true).skipped, [])
+})

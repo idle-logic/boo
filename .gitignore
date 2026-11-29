@@ -7,3 +7,6 @@ evals/results/
 site/
 build/
 tests/e2e/last-run.json
+
+# Local Netlify folder
+.netlify

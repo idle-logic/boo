@@ -189,3 +189,10 @@ export async function askBoo(question, store) {
   const out = await callAi('/api/ask', { question, records: recordsFor(store) })
   return out?.answer ? { answer: out.answer, model: out.model, by: 'ai' } : { answer: 'Gemini is busy right now. Ask me again in a minute.', by: 'none' }
 }
+
+/** What the dead app says when the line is busy: the crackly line asks the owner to try again. */
+export const SEANCE_BUSY = 'The line is crackly tonight. Ask me again.'
+/** The ghost's reply to a séance question: its answer, or the crackly line when Gemini is busy (out is null). */
+export function seanceReply(out) {
+  return out?.reply ?? SEANCE_BUSY
+}

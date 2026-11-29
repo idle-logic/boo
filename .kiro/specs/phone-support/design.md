@@ -166,6 +166,10 @@ const TOUCH_TARGETS = {
 
 **Test Strategy**: Generate viewports from 320-480px width, verify `document.documentElement.scrollWidth <= viewport.width`
 
+**Implemented**: `tests/e2e/run.mjs`, scenario `phone-prop-1`, tagged `[phone-support 1.1] [phone-support 1.2]`. fast-check generates viewports 320-1024px wide in both orientations and drives the real page in Edge through playwright-core. It both reads `documentElement.scrollWidth <= innerWidth` and probes `scrollLeft` to prove the page cannot actually be scrolled sideways.
+
+**What it found**: a real bug. The counterexample `322x323` scrolled sideways 8px (`scrollWidth 330 > innerWidth 322`). At `max-width: 390px`, `.browser` was `width: 100%` plus `margin: 0 8px`, so with `box-sizing: border-box` the box was the full viewport width *plus* 16px of margin, overflowing by 16px. The fixed-390 test missed it because 390 is the exact breakpoint and its old assertion encoded the bug (it asserted a 390px-wide container with 8px margins inside a 390px viewport, which must overflow). **Fix**: `.browser { width: calc(100% - 16px) }` at that breakpoint, so the container fills the width minus its two 8px margins. Screenshot: `tests/e2e/shots/prop1-horizontal-scroll-BUG.png`.
+
 ### Property 2: All Buttons Reachable
 
 *For any* popup with actions, the bottom-right quadrant of the viewport shall contain all primary action buttons, and they shall be at least 44px from the viewport edge.
@@ -174,6 +178,10 @@ const TOUCH_TARGETS = {
 
 **Test Strategy**: Verify all `.h-btn` elements have `y >= viewport.height - 96 - button.height` and `x <= viewport.width - 44`
 
+**Implemented**: `tests/e2e/run.mjs`, scenario `phone-prop-2`, tagged `[phone-support 3.2] [phone-support 5.1] [phone-support 5.2]`. It checks every on-screen start-card action (Play, the drop zone, the sample buttons) across random viewports: each is a 44px+ touch target below the 900px mobile breakpoint (the spec's `isMobile` cutoff) and fully inside the viewport at every width. It does not tag 6.1/6.2 (the séance input and habit button), which only exist at the end of the full demo and are proved in `phone-seance`, not here.
+
+**What it found**: a real bug. The Excel sample button rendered 34px tall (below the 44px touch target) at counterexamples like `523x718` and `914x1019`, and intermittently 40-43px at `448x1018`. `min-height: 48px` for sample buttons was scoped to `max-width: 390px` only, so across the rest of the mobile range (391-900px) the button that wrapped onto its own flex line was left short, its height decided by the parent flex line's cross-axis sizing rather than its own minimum. **Fix**: at the mobile breakpoint, `.h-samples button` gets `min-height: 44px` and becomes its own `display: flex` box (`align-items/justify-content: center`), so each button owns its 44px touch height regardless of how it wraps. The property runner also now waits for `document.fonts.ready` and for the layout to stop changing before measuring, so it fails on a real geometry bug, not a transient load frame. Screenshot: `tests/e2e/shots/prop2-touch-target-BUG.png`.
+
 ### Property 3: Popups Fit Within Viewport
 
 *For any* popup that appears, its dimensions shall not exceed the viewport minus safe areas, and it shall be fully visible without scrolling the page.
@@ -181,6 +189,10 @@ const TOUCH_TARGETS = {
 **Validates: Requirements 3.1, 3.3**
 
 **Test Strategy**: Verify `popup.getBoundingClientRect()` is within viewport bounds
+
+**Implemented**: `tests/e2e/run.mjs`, scenario `phone-prop-3`, tagged `[phone-support 3.1] [phone-support 3.3]`. Across random viewports it checks the visible popup sits fully inside the viewport bounds, and when its content is taller than the card it scrolls inside the card (`overflow-y: auto|scroll`) rather than pushing the page.
+
+**What it found**: a real bug. At the counterexample `573x572` the start card spilled off the left edge (left edge at -4px). The `.pop` box itself was pinned correctly (left 16, right 16) in the mobile layout, but the inner start card kept a desktop-only `margin-left: -20px` centering nudge (added so the card looks centered next to Boo's spot on desktop) that was never reset for the mobile layout, shoving the card past the viewport edge. **Fix**: reset `.pop[data-pos='center'] > .h-start` to `margin: auto` inside the `max-width: 900px` block. Screenshot: `tests/e2e/shots/prop3-popup-spill-BUG.png`.
 
 ### Property 4: Content Centering Preserved
 

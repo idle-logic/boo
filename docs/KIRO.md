@@ -6,17 +6,21 @@ Everything is in [`.kiro/`](../.kiro) and [`powers/`](../powers).
 
 | | Count | Where |
 | --- | --- | --- |
-| Specs (requirements, design, tasks) | 11 specs, 132 acceptance criteria, 70 tasks done, 3 open | `.kiro/specs/` |
-| Acceptance criteria traced to a check | 126 of 132 (95%) | `node bin/boo.mjs coverage --list` |
-| Steering | 10 files (7 always, 3 by file) | `.kiro/steering/` |
+| Specs (requirements, design, tasks) | 12 specs, 154 acceptance criteria, 101 tasks done, 2 open | `.kiro/specs/` |
+| Acceptance criteria traced to a check | 146 of 154 (95%) | `node bin/boo.mjs coverage --list` |
+| Steering | 11 files (8 always, 3 by file) | `.kiro/steering/` |
 | Hooks | 8 (3 blocking command hooks, 5 agent hooks) | `.kiro/hooks/` |
 | Custom agent | `boo-migrator` | `.kiro/agents/boo-migrator.json` |
 | Skills | 3 | `.kiro/skills/` |
 | MCP server | 9 tools, 6 of them the migration engine | `mcp/server.js`, `.kiro/settings/mcp.json` |
 | Power | `boo-migrate` | `powers/boo-migrate/` |
-| Checks | 74 unit and property tests, 46 browser steps in 5 scenarios, 2 sealed certificates | `tests/`, `tests/e2e/`, `certificates/` |
+| Checks | 89 unit tests (32 of them property-based), 64 browser steps in 9 scenarios, 2 sealed certificates | `tests/`, `tests/e2e/`, `certificates/` |
 
-## Specs
+## Kiro IDE
+
+Boo is built in the Kiro IDE: specs run task by task from the task list, steering loads on every request, the agent hooks fire on save, and the command hooks guard every git command the agent runs. The `boo` command in `bin/boo.mjs` is Boo's own CLI, which Kiro's hooks call; it is not the Kiro CLI.
+
+## Spec-driven development, and how it compares to chat
 
 One spec per feature, each with user stories, WHEN/THEN acceptance criteria, a design and a task list:
 
@@ -28,13 +32,18 @@ One spec per feature, each with user stories, WHEN/THEN acceptance criteria, a d
 | `swarm-migration` | Phases 4 and 5: crews through the new app's forms, then the proof |
 | `boo-guide` | Boo the ghost: roaming, perching beside popups, the Netlify badge |
 | `seance-and-afterlife` | Talk to the dead app; bury it; its ghost catches old habits in the new app |
-| `raise-anything` | Any CSV, screenshot or photo of paper, landing as what it really is |
+| `raise-anything` | Any CSV, Excel file, screenshot or photo of paper, landing as what it really is |
 | `export-anywhere` | Into any other app's import format, proved by reading the file back |
 | `proof-certificate` | SHA-256 sealed certificates, replayable from their source |
 | `boo-cli` | `boo raise`, `verify`, `certify`, `gate`, `coverage`, `hook` |
 | `kiro-gates` | The hooks, git and CI gates, agent, skills, Power and MCP tools |
+| `phone-support` | Boo on a 390px phone: one popup at a time, buttons in reach, rotation, reduced motion |
 
-**Traceability.** Every test and browser step names the criteria it proves in its title, like `[raise-anything 3.4]`. `node bin/boo.mjs coverage` counts them, lists the rest, and fails on a name that no longer exists. The six untested criteria are listed honestly (for example, that the customer list reads its first rows slowly), not tagged onto tests that don't check them.
+**How a spec ran: `phone-support`.** One prompt ("make Boo work on a phone") became requirements, a design and ten tasks. While writing the requirements Kiro asked six questions in a row: what happens on rotation, whether a Next button shows when there is nothing next, where the habit button sits, the animation fallback, how cut text is marked, and whether a popup recentres. Each answer was the same kind of call, so we wrote them once as steering (`decide-dont-ask.md`, below) and Kiro stopped asking. The design states three correctness properties: no sideways scroll, every button reachable, every popup inside the screen. At the final checkpoint task Kiro found that criteria in requirements 2, 6 and 7 and the rotation criteria had no tagged test, and asked whether to close the task anyway. We had it write the tests. The spec closed with 17 browser steps at 390x844, including rotation and reduced motion.
+
+**Spec or chat.** Chat is quick for a one-line fix. Anything a person would notice goes through a spec, because a spec's criteria become test names, and `boo coverage` shows what was skipped. A chat change has nothing to check it against.
+
+**Traceability.** Every test and browser step names the criteria it proves in its title, like `[raise-anything 3.4]`. `node bin/boo.mjs coverage` counts them, lists the rest, and fails on a name that no longer exists. Criteria without a test are listed honestly, not tagged onto tests that don't check them.
 
 ## Steering
 
@@ -45,13 +54,16 @@ One spec per feature, each with user stories, WHEN/THEN acceptance criteria, a d
 | `proof.md` | always | Done means AT REST; fix the engine, never the certificate; report only measured results |
 | `grounded-ai.md` | always | Numbers must be in the source; kinds on fixed lists; Boo never claims what didn't happen |
 | `calm.md` | always | One popup, no scrolling, the popup stays lit, details on demand |
+| `decide-dont-ask.md` | always | Decide layout and edge cases from fixed defaults; ask only when data, deletion or cost changes |
 | `public-repo.md` | always | No secrets, no home paths, no dashes, no customer data |
 | `security.md` | always | Input caps, rate limits, nothing stored, password fields never touched |
 | `voice.md` | `web/**`, `src/renderer/**`, `src/agent/**` | Boo's voice: short, friendly, plain English |
 | `testing.md` | `tests/**` | Name criteria in tests; stub Gemini; a check that cannot fail is not a check |
 | `old-habits.md` | `web/habits.js`, `raise.js`, `interpret.js`, `destinations.js` | Every hiding place has a home; read by kind of record; nothing to the bin |
 
-## Hooks
+**What made the biggest difference.** Two files. `proof.md` says a haunted certificate is fixed in the engine, never in the certificate, so the agent can't make a check pass by editing the expected result. `decide-dont-ask.md` turned a stream of layout questions into written defaults (content always shows, buttons live inside their card, cut text ends in an ellipsis, phone features are tucked away and never removed). Kiro keeps the questions that matter (what data moves, what gets deleted, what costs money) and decides the rest.
+
+## Agent hooks
 
 Three command hooks that **block**. They speak Kiro's hook protocol (`{"decision": "block", "reason": "..."}`, exit 2):
 
@@ -71,7 +83,22 @@ Five agent hooks that **act** when files change:
 | `keep-specs-in-sync` | engine files saved | Tick finished tasks; add criteria for new behaviour |
 | `check-voice-on-copy` | page or prompt text saved | Check new lines against the voice and calm steering |
 
+**What we learned.** A spec task saves many files, and each save started another agent turn, so long spec runs crawled with all five agent hooks on. We now switch the agent hooks off for a long task run and back on to review it. The command hooks stay on all the time: they only act on git commands and the stop, and they finish in seconds.
+
 The same gates run outside Kiro: `.githooks/pre-commit` (public repo check, tests, proof gate, criteria trace; enabled by `npm install`) and `.github/workflows/proof.yml` (tests, gate, trace, and a raise that is verified by replay).
+
+## Property-based testing
+
+32 properties written with fast-check run with the unit tests. They test what no list of examples covers:
+
+- CSV parsing keeps every row and cell, whatever the quoting, and a raised CSV round-trips with every named row coming out.
+- Names lose stray marks, never the person.
+- Model output can only fill real form fields, and the screen text sent to the model never runs past its caps.
+- Nothing that needs a yes ever happens after a no.
+- A look-alike address never passes as an allowed one.
+- Boo never leaves the screen, whatever happens, and never stands on a ledge hidden behind a window.
+
+The `phone-support` design states its own correctness properties (no sideways scroll, every button reachable, popups inside the screen) for the browser checks to prove.
 
 ## Custom agent, skills and Power
 
@@ -79,9 +106,9 @@ The same gates run outside Kiro: `.githooks/pre-commit` (public repo check, test
 - **Skills**: `workaround-hunting` (every hiding place in old data and where it belongs), `grounded-ai` (how Gemini is used without being trusted), `boo-migration-workflow` (collect, analyse, clean, migrate, verify).
 - **Power** `boo-migrate` (`powers/boo-migrate/`): `POWER.md`, `mcp.json` and a migration steering file, so any Kiro user can raise their own exports and get a sealed certificate.
 
-## MCP server
+## MCP
 
-`mcp/server.js`, set up in `.kiro/settings/mcp.json`:
+`mcp/server.js`, set up in `.kiro/settings/mcp.json`. With it, Kiro's agent works on real exports through the same engine the site uses, instead of guessing at a file's contents: it raises a CSV, tests corrections against the data before they apply, and checks a certificate's seal.
 
 | Tool | Does |
 | --- | --- |
@@ -97,9 +124,9 @@ The same gates run outside Kiro: `.githooks/pre-commit` (public repo check, test
 
 ```bash
 npm install                      # also turns on the git pre-commit gate
-npm test                         # 74 tests
+npm test                         # 89 tests
 node bin/boo.mjs gate            # both certificates AT REST
-node bin/boo.mjs coverage --list # 126 of 132 criteria, and the six left
+node bin/boo.mjs coverage --list # 146 of 154 criteria, and the ones left
 echo '{"tool_input":{"command":"git commit -m x"}}' | node bin/boo.mjs hook gate   # what Kiro's hook runs
 node bin/boo.mjs raise web/samples/fittrack-members.csv --out build/gym
 node bin/boo.mjs verify build/gym/certificate.json web/samples/fittrack-members.csv

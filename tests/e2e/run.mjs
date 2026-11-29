@@ -5,6 +5,7 @@
 // Results go to tests/e2e/last-run.json.
 
 import { chromium } from 'playwright-core'
+import fc from 'fast-check'
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -123,7 +124,21 @@ await scenario('demo', async (page, step) => {
     await page.waitForTimeout(2200)
     const gap = await page.evaluate(() => { const p = document.querySelector('#pop').getBoundingClientRect(); const g = document.querySelector('button.boo').getBoundingClientRect(); return !(g.right > p.left && g.left < p.right && g.bottom > p.top && g.top < p.bottom) })
     check(gap, 'Boo overlaps the popup')
+    // The roaming ghost is out and perched. Note where it sits, then press Next: Boo goes
+    // back to work, and the working ghost must take over from that same spot (boo-guide 3.2).
+    const roam = await page.evaluate(() => { const g = document.querySelector('button.boo').getBoundingClientRect(); return { x: g.left, y: g.top } })
     await page.click('#collected .h-next')
+    await step('[boo-guide 3.2]', 'the working ghost takes over from where the roaming ghost was', async () => {
+      // busy() destroys the roaming pet and shows the working ghost at the roaming ghost's box.
+      await page.waitForFunction(() => { const b = document.querySelector('button.boo'); const w = document.querySelector('.ghost'); return (!b || b.offsetParent === null) && w && w.getBoundingClientRect().width > 0 }, null, { timeout: 15000 })
+      const work = await page.evaluate(() => { const w = document.querySelector('.ghost').getBoundingClientRect(); return { x: w.left, y: w.top } })
+      check(Math.hypot(work.x - roam.x, work.y - roam.y) <= 60, `the working ghost appeared ${Math.round(Math.hypot(work.x - roam.x, work.y - roam.y))}px from where the roaming ghost was (${JSON.stringify(roam)} vs ${JSON.stringify(work)})`)
+      // And back again: once the next popup waits, the roaming ghost returns near the worker's spot.
+      await page.waitForSelector('button.boo', { state: 'visible', timeout: 60000 })
+      await page.waitForTimeout(800)
+      const back = await page.evaluate(() => { const b = document.querySelector('button.boo'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width } })
+      check(back && back.w > 0, 'the roaming ghost did not come back after work')
+    })
   })
   await step('[find-workarounds 3.1] [find-workarounds 3.2]', 'reveals ring the field in the old app', async () => {
     await tourStop(page, /1 of 3/)
@@ -318,6 +333,39 @@ await scenario('gym', async (page, step) => {
   await raiseSample(page, step, { sample: 'fittrack', target: 'clients', minChecks: 4 })
 })
 
+// Raise a real Excel (.xlsx) export, read in the browser with no library: its first sheet
+// becomes rows, the same shape a CSV would, and the whole raise runs to a sealed certificate.
+await scenario('excel', async (page, step) => {
+  const xlsx = readFileSync(join(HERE, '../../web/samples/fittrack-members.xlsx'))
+  await step('[raise-anything 1.1]', 'drop an Excel export: its rows and columns are read in the browser', async () => {
+    await page.setInputFiles('#raise-file', { name: 'fittrack-members.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx })
+    await page.waitForSelector('#raise .h-next', { timeout: 90000 })
+    const t = await text(page, '#raise')
+    const rows = Number(/(\d+)\s+rows/.exec(t)?.[1] ?? 0)
+    check(rows > 0, `the Excel file read no rows: ${t.slice(0, 120)}`)
+    await page.click('#raise .h-next')
+  })
+  await step('[raise-anything 2.1] [raise-anything 5.1]', 'it knows the rows are clients', async () => {
+    await page.waitForSelector('#raise [data-target]', { timeout: 30000 })
+    const chosen = await page.$eval('#raise [data-target][aria-pressed="true"]', el => el.dataset.target)
+    check(chosen === 'clients', `Excel export went to ${chosen}, not clients`)
+    await page.click('#raise .h-next')
+  })
+  for (let i = 0; i < 4; i++) {
+    await page.waitForSelector('#raise .h-next', { timeout: 60000 })
+    if (/migrate/i.test(await text(page, '#raise .h-next'))) break
+    await page.click('#raise .h-next')
+  }
+  await step('[raise-anything 4.2]', 'the Excel export moves into Idle, proved by a sealed certificate', async () => {
+    await page.click('#raise .h-next')
+    await page.waitForSelector('#receipt:not([hidden]) #rest', { timeout: 90000 })
+    const t = await text(page, '#receipt')
+    const m = /(\d+)\/(\d+) checks match/.exec(t)
+    check(m && m[1] === m[2] && Number(m[2]) >= 4, t)
+    await waitText(page, '#seal', /AT REST/, 15000)
+  })
+})
+
 await scenario('wide', async (page, step) => {
   await step('[raise-anything 1.3] [raise-anything 2.4]', 'a 20-column export keeps its button in reach', async () => {
     const headers = ['Type', 'ID', 'Created', 'Description', 'Amount', 'Currency', 'Converted Amount', 'Fees', 'Net', 'Converted Currency', 'Details', 'Customer ID', 'Customer Email', 'Customer Name', 'pending_store_id (metadata)', 'platform', 'Card', 'Status', 'Source', 'Transfer']
@@ -408,15 +456,17 @@ await phoneScenario('phone-rm', { viewport: { width: 390, height: 844 }, reduced
 })
 
 await phoneScenario('phone-full', { viewport: { width: 390, height: 844 } }, async (page, step) => {
-  await step('[phone-support 1.1]', 'browser container has width 100% with 8px horizontal margins', async () => {
-    const { width, marginLeft, marginRight } = await page.evaluate(() => {
+  await step('[phone-support 1.1]', 'browser container fills the viewport width minus its 8px side margins, with no overflow', async () => {
+    const { width, marginLeft, marginRight, innerWidth } = await page.evaluate(() => {
       const el = document.querySelector('.browser')
       const cs = getComputedStyle(el)
-      return { width: el.offsetWidth, marginLeft: parseFloat(cs.marginLeft), marginRight: parseFloat(cs.marginRight) }
+      return { width: el.offsetWidth, marginLeft: parseFloat(cs.marginLeft), marginRight: parseFloat(cs.marginRight), innerWidth: window.innerWidth }
     })
-    check(Math.abs(width - 390) <= 2, 'width ' + width + ' is not 390')
     check(marginLeft === 8, 'left margin ' + marginLeft + ' is not 8px')
     check(marginRight === 8, 'right margin ' + marginRight + ' is not 8px')
+    // Fill the whole width minus the two 8px margins. A full-100% width here would add the
+    // 16px of margin on top and scroll the page sideways (what requirement 1.2 forbids).
+    check(Math.abs(width - (innerWidth - 16)) <= 2, 'width ' + width + ' is not viewport minus 16px (' + (innerWidth - 16) + ')')
   })
 
   await step('[phone-support 1.2]', 'viewport uses flex-direction: column with min-height 70vh per pane', async () => {
@@ -724,6 +774,179 @@ await phoneScenario('phone-seance', { viewport: { width: 390, height: 844 } }, a
     check(m.left >= 0 && m.right <= m.innerWidth + 1 && m.top >= 0 && m.bottom <= m.innerHeight + 1, 'the habit button is not fully inside the viewport: ' + JSON.stringify(m))
   })
 })
+
+// ------------------------------------------------------------- property-based: random viewports, 320-1024 wide, both orientations
+// Properties 1-3 from .kiro/specs/phone-support/design.md, checked against the real rendered
+// start card (the one popup present at every viewport, with the Play button, drop zone and
+// sample buttons) at random sizes. fast-check drives the sampling; each counterexample it
+// finds is the smallest viewport that breaks the property. One browser is reused and a fresh
+// context is made per sample so each viewport is a clean load.
+
+// A viewport 320-1024 wide in a chosen orientation. Portrait keeps height > width;
+// landscape keeps height < width. Heights are clamped to a sane phone/tablet range.
+const viewportArb = fc
+  .record({
+    width: fc.integer({ min: 320, max: 1024 }),
+    portrait: fc.boolean(),
+    other: fc.integer({ min: 320, max: 1024 }),
+  })
+  .map(({ width, portrait, other }) => {
+    // Build a height on the correct side of width for the chosen orientation.
+    let height = portrait ? Math.max(width + 1, other) : Math.min(width - 1, other)
+    height = Math.max(320, Math.min(1024, height))
+    // If clamping pushed height to the wrong side (e.g. width is 320 and landscape needs
+    // height < 320), flip the orientation so the sample still honours both-orientations.
+    if (portrait && height <= width) height = Math.min(1024, width + 40)
+    if (!portrait && height >= width) height = Math.max(320, width - 40)
+    return { width, height }
+  })
+
+async function phonePropertyScenario(name, propName, tags, label, measure, assertFn) {
+  if (only.length && !only.includes(name) && !only.includes('phone-prop')) return
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  console.log(`\n${name}`)
+  const t0 = Date.now()
+  let failures = 0
+  try {
+    await fc.assert(
+      fc.asyncProperty(viewportArb, async ({ width, height }) => {
+        const context = await browser.newContext({ viewport: { width, height } })
+        const page = await context.newPage()
+        const errors = []
+        page.on('pageerror', e => errors.push(e.message))
+        try {
+          await page.goto(URL_)
+          await page.waitForSelector('#pop > section:not([hidden])', { timeout: 15000 })
+          // Measure only once layout is stable, so a property fails on a real geometry bug,
+          // not on a transient frame during load. Wait for the web font to load (it changes
+          // text metrics and therefore box sizes), then spin until the start-card geometry
+          // stops changing across animation frames.
+          await page.evaluate(async () => {
+            await document.fonts.ready
+            const read = () => [...document.querySelectorAll('#pop > section:not([hidden]) *, #pop > section:not([hidden])')]
+              .map(e => { const r = e.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height) }).join('|')
+            let prev = read()
+            for (let k = 0; k < 30; k++) {
+              await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+              const cur = read()
+              if (cur === prev) break
+              prev = cur
+            }
+          })
+          check(!errors.length, `page error at ${width}x${height}: ${errors.join(' | ')}`)
+          const m = await page.evaluate(measure)
+          assertFn(m, width, height)
+        } finally {
+          await context.close()
+        }
+      }),
+      // Each sample launches a real page, so keep the run count modest but meaningful.
+      { numRuns: 40, endOnFailure: true }
+    )
+    results.push({ scenario: name, step: label, tags, ok: true, ms: Date.now() - t0 })
+    console.log(`  \u2714 ${label} ${tags}`)
+  } catch (err) {
+    failures++
+    results.push({ scenario: name, step: label, tags, ok: false, error: err.message })
+    console.log(`  \u2716 ${label} ${tags}\n    ${err.message}`)
+  } finally {
+    await browser.close()
+  }
+  return failures === 0
+}
+
+// Property 1: No horizontal scrolling. For any viewport, the document is no wider than the
+// viewport and cannot be scrolled sideways. (Validates phone-support 1.1, 1.2.)
+await phonePropertyScenario(
+  'phone-prop-1',
+  'Property 1: No Horizontal Scrolling',
+  '[phone-support 1.1] [phone-support 1.2]',
+  'Property 1: the page never scrolls horizontally at any viewport 320-1024 wide, either orientation',
+  () => {
+    const de = document.documentElement
+    // How far the page can actually be scrolled sideways: push scrollLeft past the end and
+    // read where it lands, then restore. A page with no horizontal scroll lands back at 0.
+    const probe = (el) => { const before = el.scrollLeft; el.scrollLeft = 99999; const max = el.scrollLeft; el.scrollLeft = before; return max }
+    return { scrollWidth: de.scrollWidth, innerWidth: window.innerWidth, maxScrollLeftHtml: probe(de), maxScrollLeftBody: probe(document.body) }
+  },
+  (m, w, h) => {
+    const maxScroll = Math.max(m.maxScrollLeftHtml, m.maxScrollLeftBody)
+    check(maxScroll <= 1, `horizontal scroll of ${Math.round(maxScroll)}px at ${w}x${h} (scrollWidth ${m.scrollWidth} vs innerWidth ${m.innerWidth})`)
+    check(m.scrollWidth <= m.innerWidth + 1, `document scrollWidth ${m.scrollWidth} exceeds viewport width ${m.innerWidth} at ${w}x${h}`)
+  }
+)
+
+// Property 2: All action buttons reachable. For any viewport, every on-screen action on the
+// start card (Play, the drop zone, the sample buttons) is a 44px+ touch target that sits
+// fully within the viewport and at least 44px of its box is inside the right edge, so a thumb
+// can reach it. (Validates phone-support 3.2 for button position, 5.1 for the drop zone, 5.2
+// for the sample buttons. 6.1/6.2 cover the seance input and habit button, which only exist
+// at the end of the full demo and are proved in phone-seance, not here.)
+await phonePropertyScenario(
+  'phone-prop-2',
+  'Property 2: All Buttons Reachable',
+  '[phone-support 3.2] [phone-support 5.1] [phone-support 5.2]',
+  'Property 2: every start-card action is a 44px+ touch target fully inside the viewport, any size',
+  () => {
+    const sels = { play: '#start', drop: '#raise-drop', samples: '[data-sample]' }
+    const read = (el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
+    const play = read(document.querySelector(sels.play))
+    const drop = read(document.querySelector(sels.drop))
+    const samples = [...document.querySelectorAll(sels.samples)].map(read)
+    return { play, drop, samples, innerWidth: window.innerWidth, innerHeight: window.innerHeight }
+  },
+  (m, w, h) => {
+    const all = [['Play', m.play], ['drop zone', m.drop], ...m.samples.map((s, i) => [`sample ${i + 1}`, s])]
+    // The 44px thumb target is a phone requirement. The spec treats width < 900 as mobile
+    // (ViewportInfo.isMobile), so the touch-target size is enforced only below that; at the
+    // wider, mouse-driven desktop layout the buttons are intentionally smaller. Reachability
+    // (fully on screen, no sideways spill) is required at every width.
+    const mobile = w < 900
+    for (const [name, b] of all) {
+      check(b.w > 0 && b.h > 0, `${name} is not visible at ${w}x${h}`)
+      if (mobile) {
+        check(b.h >= 44, `${name} height ${Math.round(b.h)}px is below the 44px touch target at ${w}x${h}`)
+        check(b.w >= 44, `${name} width ${Math.round(b.w)}px is below the 44px touch target at ${w}x${h}`)
+      }
+      // Fully inside the viewport, not spilling past either side, so every action is reachable
+      // without sideways scroll.
+      check(b.left >= -1 && b.right <= m.innerWidth + 1, `${name} spills outside the viewport width at ${w}x${h}: left ${Math.round(b.left)} right ${Math.round(b.right)} of ${m.innerWidth}`)
+    }
+  }
+)
+
+// Property 3: Popups fit within the viewport. For any viewport, the visible popup (the start
+// card) sits fully inside the viewport bounds and does not force the page to scroll; its own
+// content either fits or scrolls inside the card, never spilling the card past the edges.
+// (Validates phone-support 3.1 for width/fit, 3.3 for content scrolling within the popup.)
+await phonePropertyScenario(
+  'phone-prop-3',
+  'Property 3: Popups Fit Within Viewport',
+  '[phone-support 3.1] [phone-support 3.3]',
+  'Property 3: the visible popup fits inside the viewport at any size and scrolls its own content',
+  () => {
+    const sec = document.querySelector('#pop > section:not([hidden])')
+    const r = sec.getBoundingClientRect()
+    const cs = getComputedStyle(sec)
+    return {
+      left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height,
+      scrollHeight: sec.scrollHeight, clientHeight: sec.clientHeight,
+      overflowY: cs.overflowY, maxHeight: cs.maxHeight,
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+    }
+  },
+  (m, w, h) => {
+    check(m.width > 0 && m.height > 0, `the popup is not visible at ${w}x${h}`)
+    // Within the viewport bounds on every side (small tolerance for sub-pixel rounding).
+    check(m.left >= -1 && m.right <= m.innerWidth + 1, `popup spills sideways at ${w}x${h}: left ${Math.round(m.left)} right ${Math.round(m.right)} of ${m.innerWidth}`)
+    check(m.top >= -1 && m.bottom <= m.innerHeight + 1, `popup spills past top/bottom at ${w}x${h}: top ${Math.round(m.top)} bottom ${Math.round(m.bottom)} of ${m.innerHeight}`)
+    // If the content is taller than the card, the card must scroll it internally rather than
+    // push the page, so its own content stays reachable (criterion 3.3).
+    if (m.scrollHeight > m.clientHeight + 1) {
+      check(/auto|scroll/.test(m.overflowY), `popup content overflows (${m.scrollHeight} > ${m.clientHeight}) but does not scroll inside the card at ${w}x${h}: overflow-y ${m.overflowY}`)
+    }
+  }
+)
 
 mkdirSync(HERE, { recursive: true })
 writeFileSync(join(HERE, 'last-run.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 2) + '\n')

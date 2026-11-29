@@ -11,11 +11,12 @@ import { playIntro } from './intro.js'
 import { survey } from './survey.js'
 import { readWithRules, findingsFor, mergeReading, askGeminiToRead, cleanName } from './interpret.js'
 import { idleRecords, crewsFor, move, prove } from './switch.js'
-import { chatBoo, recordsFor, thinkAboutNotes, seance, readPhoto, mapColumnsAi, mapTemplateAi } from './ai.js'
+import { chatBoo, recordsFor, thinkAboutNotes, seance, seanceReply, readPhoto, mapColumnsAi, mapTemplateAi } from './ai.js'
 import { fixClient, fixService, fixProduct, fixStaff } from './habits.js'
 import { parseCsv, guessKinds, guessTarget, raise, findingsFromRaise, cleanFiles, newAppRecords, correctColumn, columnEditFrom, isXlsx, readXlsx, TARGETS, ROW_LIMIT, SIZE_LIMIT } from './raise.js'
 import { PRESETS, FIELDS, autoMap, exportTo, proveExport, valueOf, headersFrom } from './destinations.js'
 import { certify, sha256 } from './certificate.js'
+import { certificatePdf } from './certificate-pdf.js'
 import { applyEdits, cleanEdits, storeFrom } from './edits.js'
 import { createBoo as createPet } from './pet.js'
 import { isMobile, initOrientationDetection } from './utils.js'
@@ -705,8 +706,8 @@ async function lookAround() {
       reply.hidden = false
       reply.innerHTML = `<b>You:</b> ${esc(message)}<br><i>Boo is thinking...</i>`
       const out = await chatBoo({ message, stage: STAGES.asking, decisions: [], records: recordsNow() })
-      const text = out.model ? out.reply : 'Got it. I will keep that in mind the whole way.'
-      const notes = honest(text, act(out))
+      const notes = honest(out.model ? out.reply : '', act(out))
+      const text = saidBy(out.model ? out.reply : 'Got it. I will keep that in mind the whole way.', notes)
       if (!isQuestion(message) && !notes.applied) said.push(message)
       reply.innerHTML = `<b>You:</b> ${esc(message)}<br><b>Boo${out.model ? ` ${gem(true, out.model)}` : ''}:</b> ${esc(text)}${notes.map(n => `<br><em>${esc(n)}</em>`).join('')}`
       $('chat-q').placeholder = 'Anything else? Tell Boo'
@@ -963,8 +964,16 @@ async function issueCertificate() {
   certificate = await certify({ subject: raised ? `Raised ${raised.name} into Idle` : 'Slotly → Idle', source, expected, actual, applied })
   const el = $('seal')
   if (!el) return
-  el.innerHTML = `<b class="${certificate.verdict === 'AT REST' ? 'ok' : 'bad'}">${certificate.verdict}</b> ${certificate.passed}/${certificate.checks} · sealed <code>${certificate.seal.slice(0, 10)}</code> <button type="button" class="h-link" id="cert-save">Certificate</button>`
-  $('cert-save').addEventListener('click', () => saveFile(`boo-certificate-${certificate.seal.slice(0, 8)}.json`, JSON.stringify(certificate, null, 2), 'application/json'))
+  const seal8 = certificate.seal.slice(0, 8)
+  el.innerHTML = `<b class="${certificate.verdict === 'AT REST' ? 'ok' : 'bad'}">${certificate.verdict}</b> ${certificate.passed}/${certificate.checks} · sealed <code>${certificate.seal.slice(0, 10)}</code> <button type="button" class="h-link" id="cert-save">Certificate</button> <button type="button" class="h-link" id="cert-pdf">PDF</button>`
+  $('cert-save').addEventListener('click', () => saveFile(`boo-certificate-${seal8}.json`, JSON.stringify(certificate, null, 2), 'application/json'))
+  try {
+    const bytes = certificatePdf(certificate)
+    $('cert-pdf').addEventListener('click', () => saveBlob(`boo-certificate-${seal8}.pdf`, bytes, 'application/pdf'))
+  } catch (err) {
+    console.error('PDF unavailable, JSON download still works', err)
+    $('cert-pdf')?.remove()
+  }
 }
 
 // ------------------------------------------------------------- the séance: talk to the dead app before it is buried
@@ -1021,7 +1030,7 @@ async function askTheDead(message) {
   renderSeance()
   const old = { customers: seen?.customers ?? oldData.customers, services: oldData.services, staff: oldData.staff, appointments: oldData.appointments, terms: oldData.terms }
   const out = await seance({ message, history: seanceLog.slice(0, -2).slice(-6), records: JSON.stringify({ counts: { customers: old.customers.length, services: old.services.length, staff: old.staff.length, appointments: old.appointments.length }, ...old }), found: (findings ?? []).map(f => `${f.title} (${f.count})`) })
-  const reply = out?.reply ?? 'The line is crackly tonight. Ask me again.'
+  const reply = seanceReply(out)
   seanceLog[seanceLog.length - 1].text = reply
   renderSeance()
   ghostOf('Slotly').say(reply, 7000)
@@ -1197,6 +1206,13 @@ const titleOf = file => {
 function saveFile(name, text, type = 'text/csv') {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
+  a.click()
+}
+
+function saveBlob(name, bytes, type) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([bytes], { type }))
   a.download = name
   a.click()
 }
@@ -1582,6 +1598,12 @@ function act(out) {
   notes.applied ||= r.done.length > 0
   return notes
 }
+/** What Boo says out loud. If a change was refused, Boo doesn't also say it made it. */
+function saidBy(reply, notes) {
+  if (!notes.some(n => /^Not changed/.test(n))) return reply
+  return notes.applied ? 'Some of that worked. Here is exactly what changed:' : "I couldn't make that change."
+}
+
 /** Boo never gets to claim a change that did not happen. */
 function honest(reply, notes) {
   if (notes.applied || notes.length || !/\b(updated|changed|added|removed|set|cancell?ed|deleted|moved|made|marked|raised)\b/i.test(reply)) return notes
@@ -1649,9 +1671,11 @@ $('chat-form').addEventListener('submit', async e => {
   // Before the hunt, read a column correction straight from the message so it works even when Gemini is busy.
   const ruleCol = mapping ? columnEditFrom(message) : null
   if (ruleCol && !(out.edits ?? []).some(e => e?.target === 'column')) out.edits = [...(Array.isArray(out.edits) ? out.edits : out.edits ? [out.edits] : []), ruleCol]
-  const note = honest(out.reply, act(out)).join(' · ')
-  reply.innerHTML = `<b>You:</b> ${esc(message)}<br><b>Boo ${gem(true, out.model)}:</b> ${esc(out.reply)}${note ? `<br><em>${esc(note)}</em>` : ''}`
-  speak(out.reply, 5000)
+  const notes = honest(out.reply, act(out))
+  const said = saidBy(out.reply, notes)
+  const note = notes.join(' · ')
+  reply.innerHTML = `<b>You:</b> ${esc(message)}<br><b>Boo ${gem(true, out.model)}:</b> ${esc(said)}${note ? `<br><em>${esc(note)}</em>` : ''}`
+  speak(said, 5000)
 })
 $('haunt-toggle').addEventListener('click', () => openChat())
 

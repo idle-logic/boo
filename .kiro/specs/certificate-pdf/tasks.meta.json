@@ -1,0 +1,298 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create the pure module and `pdfContent(certificate)` derivation": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986940605
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986953764
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987007207
+      }
+    ],
+    "2.1 Implement `layout(content)` and populate `lines` and `numbers`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986940989
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987011055
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987204696
+      }
+    ],
+    "2.2 Write property test for seal fidelity": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986941350
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987218115
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987495308
+      }
+    ],
+    "2.3 Write property test for no invented numbers": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986941719
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987218606
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987562026
+      }
+    ],
+    "3.1 Implement `writePdf(items)` and export `certificatePdf`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986941872
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987218838
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987396194
+      }
+    ],
+    "3.2 Write smoke and escaping tests for the writer": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942041
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987566594
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987695230
+      }
+    ],
+    "4. Wire the PDF control into `web/main.js` `issueCertificate()`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942205
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987567505
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987695949
+      }
+    ],
+    "5. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942399
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987700134
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987737616
+      }
+    ],
+    "6.1 Build the fast-check certificate generator over real `certify()`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942577
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987744284
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987862545
+      }
+    ],
+    "6.2 Write verdict fidelity property test, tagged `[certificate-pdf 6.3]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942712
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987867982
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988233330
+      }
+    ],
+    "6.3 Write count fidelity property test, tagged `[certificate-pdf 6.4]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986942905
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988238165
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988339056
+      }
+    ],
+    "6.4 Write money fidelity property test, tagged `[certificate-pdf 6.5]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986943197
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988343768
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988442042
+      }
+    ],
+    "6.5 Write seal fidelity property test, tagged `[certificate-pdf 6.2]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986943413
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988446390
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988517813
+      }
+    ],
+    "6.6 Write tick/cross agreement property test": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986943605
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795988523097
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989001075
+      }
+    ],
+    "6.7 Write verify-command example test, tagged `[certificate-pdf 4.2]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986943802
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989005184
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989080223
+      }
+    ],
+    "7. Final checkpoint - Run the full suite": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795986944230
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989085105
+      },
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989169434
+      }
+    ],
+    "2. Add the layout step with flat `lines[]` and `numbers[]`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987562156
+      }
+    ],
+    "3. Implement the hand-rolled PDF writer and `certificatePdf(certificate)`": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795987695607
+      }
+    ],
+    "6. Prove PDF-to-JSON fidelity with tagged and property tests": [
+      {
+        "executionId": "c27c0cc2-5bb9-40bb-8421-d6d0b4b89d15",
+        "chatSessionId": "sess_41fd615f-9c04-41eb-a2aa-10af2527872a",
+        "timestamp": 1795989080520
+      }
+    ]
+  }
+}

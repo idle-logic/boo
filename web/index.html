@@ -14,6 +14,31 @@
       @keyframes intro-cover-out { to { opacity: 0; visibility: hidden; } }
     </style>
     <link rel="stylesheet" href="./app.css" />
+    <style id="start-fit">
+      /* The start card always fits one screen: no scrolling at any size. */
+      /* A popup's box is as wide as the card in it, so a wide card never spills off the screen. */
+      .pop:has(> .h-start:not([hidden])) { bottom: 16px; }
+      @media (min-width: 901px) {
+      .pop:has(> .h-start:not([hidden])) { width: min(420px, calc(100% - 32px)); }
+      .pop:has(> #raise:not([hidden])) { width: min(760px, calc(100% - 32px)); }
+      .pop:has(> .h-export:not([hidden])) { width: min(560px, calc(100% - 32px)); }
+      .pop:has(> .h-seance:not([hidden])) { width: min(400px, calc(100% - 32px)); }
+      }
+      .pop > .h-start, .pop[data-pos='center'] > .h-start, .pop > #raise, .pop[data-pos='center'] > #raise, .pop > .h-export, .pop > .h-seance { width: 100%; max-width: none; margin-left: 0; margin-right: 0; }
+      /* Trimmed to fit; only a screen too short for even the trimmed card scrolls inside the card, never off screen. */
+      @media (max-height: 480px) { .pop:has(> .h-start:not([hidden])) { top: 8px; bottom: 8px; } }
+      .pop .h-start .h-btn { width: 100%; margin: 4px 0 0; }
+      .h-start .h-lede { margin: 0 0 6px; font-size: 14.5px; line-height: 1.45; }
+      .h-start .h-demo-line { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: #1d1840; }
+      .h-start .h-raise { display: grid; gap: 8px; margin-top: 10px; }
+      .h-start .h-drop { padding: 10px 12px; min-height: 44px; align-content: center; }
+      .h-start .h-samples { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+      .h-start .h-samples button { min-height: 44px; padding: 6px 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      @media (max-width: 420px) { .h-start .h-samples { grid-template-columns: repeat(2, 1fr); } }
+      @media (max-height: 520px) { .h-start .h-lede { display: none; } .h-start h1 { margin-bottom: 6px; } }
+      @media (max-height: 440px) { .h-start .h-drop span, .h-start .h-or, .h-start .h-eyebrow, .h-start .h-demo-line { display: none; } .h-start h1 { font-size: 18px; } .h-start .h-btn { min-height: 44px; padding: 10px; } .h-start .h-raise { margin-top: 8px; gap: 6px; } .h-start .h-drop { padding: 8px; min-height: 44px; align-content: center; } }
+      @media (max-height: 440px) and (min-width: 421px) { .h-start .h-samples { grid-template-columns: repeat(4, 1fr); } }
+    </style>
   </head>
   <body>
     <div id="intro-cover" aria-hidden="true"></div>
@@ -69,22 +94,21 @@
               <div class="boo-spot" id="boo-spot" aria-hidden="true"></div>
               <p class="h-eyebrow">Boo</p>
               <h1>Switch software. Lose nothing.</h1>
-              <p>When old software dies, your data dies with it. Boo raises it from the grave, cleans out the ghosts hiding in notes and fake records, and brings it back to life in new software.</p>
-              <div class="h-example"><span>Works for</span><b>any software: CRM, booking, inventory, accounting, HR…</b></div>
-              <div class="h-example"><span>This demo</span><b>a salon's booking app, Slotly → Idle</b></div>
+              <p class="h-lede">Dead software takes your data to the grave. Boo digs it up and proves nothing was lost.</p>
+              <p class="h-demo-line">🪦 Demo: a salon's app dies, Boo moves it to Idle</p>
               <div class="h-holds">
                 <div><small>Old app holds</small><p>Customers · Services · Staff · Appointments · Sales</p></div>
                 <div class="new"><small>New app also holds</small><p>Alerts · VIPs · Packages · Store credit · Products · Deposits · Buffer time · Cancellation rules</p></div>
               </div>
               <button type="button" class="h-btn primary" id="start">▶ Play the demo</button>
               <div class="h-raise">
-                <p class="h-or"><span>or raise your own</span></p>
-                <label class="h-drop" id="raise-drop"><input type="file" id="raise-file" accept=".csv,.tsv,.txt,.xlsx,image/png,image/jpeg,image/webp" hidden /><b>Drop a CSV or Excel export, a screenshot, or a photo of a paper book</b><span>Any software. Even paper.</span></label>
+                <p class="h-or"><span>or raise your own dead</span></p>
+                <label class="h-drop" id="raise-drop"><input type="file" id="raise-file" accept=".csv,.tsv,.txt,.xlsx,image/png,image/jpeg,image/webp" hidden /><b>Drop any export or photo</b><span>CSV, Excel, screenshot, even paper</span></label>
                 <div class="h-samples">
-                  <button type="button" data-sample="samples/paper-client-book.jpg|image/jpeg">Try a paper client book</button>
-                  <button type="button" data-sample="samples/sushi-menu-board.jpg|image/jpeg">Try a sushi menu photo</button>
-                  <button type="button" data-sample="samples/fittrack-members.csv|text/csv">Try a gym's 2008 export</button>
-                  <button type="button" data-sample="samples/fittrack-members.xlsx|application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">Try an Excel export</button>
+                  <button type="button" data-sample="samples/paper-client-book.jpg|image/jpeg" aria-label="Try a paper client book">📖 Paper book</button>
+                  <button type="button" data-sample="samples/sushi-menu-board.jpg|image/jpeg" aria-label="Try a sushi menu photo">🍣 Sushi menu</button>
+                  <button type="button" data-sample="samples/fittrack-members.csv|text/csv" aria-label="Try a gym's 2008 export">🏋️ Gym, 2008</button>
+                  <button type="button" data-sample="samples/fittrack-members.xlsx|application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Try an Excel export">📊 Excel</button>
                 </div>
                 <p class="h-raise-msg" id="raise-msg" role="status"></p>
               </div>
