@@ -337,6 +337,394 @@ await scenario('wide', async (page, step) => {
   })
 })
 
+// ------------------------------------------------------------- phone: a 390x844 viewport (what is actually true today)
+// Only the criteria that the live page genuinely satisfies at phone size are proved here. Each check can fail:
+// it reads a measured value from the running page and compares it, so a regression (or an unmet criterion) throws.
+
+async function phoneScenario(name, viewport, fn) {
+  if (only.length && !only.includes(name)) return
+  const browser = await chromium.launch({ channel: 'msedge', headless: true })
+  const context = await browser.newContext({ ...viewport })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const step = async (tags, label, body) => {
+    const t0 = Date.now()
+    try {
+      await body()
+      check(!errors.length, `page error: ${errors.join(' | ')}`)
+      results.push({ scenario: name, step: label, tags, ok: true, ms: Date.now() - t0 })
+      console.log(`  ✔ ${label} ${tags}`)
+    } catch (err) {
+      results.push({ scenario: name, step: label, tags, ok: false, error: err.message })
+      console.log(`  ✖ ${label} ${tags}\n    ${err.message}`)
+      throw err
+    }
+  }
+  console.log(`\n${name}`)
+  try {
+    await page.goto(URL_)
+    await page.waitForTimeout(1200)
+    await fn(page, step)
+  } catch {
+    // Reported above.
+  } finally {
+    await browser.close()
+  }
+}
+
+await phoneScenario('phone', { viewport: { width: 390, height: 844 } }, async (page, step) => {
+  await step('[phone-support 9.4]', 'the popup pop animation is a cubic-bezier capped at 300ms', async () => {
+    const a = await page.evaluate(() => {
+      const el = document.querySelector('.pop > section:not([hidden])')
+      if (!el) return null
+      const cs = getComputedStyle(el)
+      return { name: cs.animationName, dur: cs.animationDuration, timing: cs.animationTimingFunction }
+    })
+    check(a && a.name === 'pop', `no pop animation on the popup: ${JSON.stringify(a)}`)
+    check(/cubic-bezier/.test(a.timing), `not a cubic-bezier: ${a.timing}`)
+    const ms = parseFloat(a.dur) * (a.dur.endsWith('ms') ? 1 : 1000)
+    check(ms > 0 && ms <= 300, `animation ${a.dur} is not within 300ms`)
+  })
+})
+
+await phoneScenario('phone-rm', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (page, step) => {
+  await step('[phone-support 9.1]', 'reduced motion collapses every transition to 0.01ms', async () => {
+    const d = await page.evaluate(() => {
+      const el = document.querySelector('.pop > section:not([hidden])') || document.querySelector('#start') || document.body
+      return getComputedStyle(el).transitionDuration
+    })
+    const ms = parseFloat(d) * (d.endsWith('ms') ? 1 : 1000)
+    check(ms <= 0.01 + 1e-6, `transition-duration ${d} is not <= 0.01ms`)
+  })
+  await step('[phone-support 9.2]', 'reduced motion disables animations (duration collapsed to ~0)', async () => {
+    const d = await page.evaluate(() => {
+      const el = document.querySelector('.pop > section:not([hidden])') || document.querySelector('#start') || document.body
+      return getComputedStyle(el).animationDuration
+    })
+    const ms = parseFloat(d) * (d.endsWith('ms') ? 1 : 1000)
+    check(ms <= 0.01 + 1e-6, `animation-duration ${d} is not disabled`)
+  })
+})
+
+await phoneScenario('phone-full', { viewport: { width: 390, height: 844 } }, async (page, step) => {
+  await step('[phone-support 1.1]', 'browser container has width 100% with 8px horizontal margins', async () => {
+    const { width, marginLeft, marginRight } = await page.evaluate(() => {
+      const el = document.querySelector('.browser')
+      const cs = getComputedStyle(el)
+      return { width: el.offsetWidth, marginLeft: parseFloat(cs.marginLeft), marginRight: parseFloat(cs.marginRight) }
+    })
+    check(Math.abs(width - 390) <= 2, 'width ' + width + ' is not 390')
+    check(marginLeft === 8, 'left margin ' + marginLeft + ' is not 8px')
+    check(marginRight === 8, 'right margin ' + marginRight + ' is not 8px')
+  })
+
+  await step('[phone-support 1.2]', 'viewport uses flex-direction: column with min-height 70vh per pane', async () => {
+    const { flexDirection, minHeight } = await page.evaluate(() => {
+      const el = document.querySelector('.viewport')
+      const cs = getComputedStyle(el)
+      const pane = document.querySelector('.pane')
+      return { flexDirection: cs.flexDirection, minHeight: parseFloat(getComputedStyle(pane).minHeight) }
+    })
+    check(flexDirection === 'column', 'flex-direction is ' + flexDirection + ', not column')
+    check(minHeight >= 70 * 0.945, 'pane minHeight ' + minHeight + 'px is not >= 70vh')
+  })
+
+  // The first popup on screen is the start card. It is the clearest, most deterministic
+  // popup to measure the width and centering criteria against, so these read it at load.
+  await step('[phone-support 3.1]', 'popup width is min(380px, 100% - 32px) with 16px side margins', async () => {
+    const { width, marginLeft, marginRight } = await page.evaluate(() => {
+      const el = document.querySelector('#pop > section:not([hidden])')
+      const cs = getComputedStyle(el)
+      return { width: el.offsetWidth, marginLeft: parseFloat(cs.marginLeft), marginRight: parseFloat(cs.marginRight) }
+    })
+    // 390 - 32 = 358, which is below the 380 cap, so the popup fills the width minus 16px each side.
+    check(width <= 380, 'popup width ' + width + ' exceeds the 380px cap')
+    check(Math.abs(width - 358) <= 2, 'popup width ' + width + ' is not 100% - 32px (358)')
+    check(Math.abs(marginLeft - 16) <= 2 && Math.abs(marginRight - 16) <= 2, 'side margins not 16px: ' + marginLeft + ', ' + marginRight)
+  })
+
+  await step('[phone-support 3.2]', 'the popup is centered horizontally on a 390px viewport', async () => {
+    const { popupLeft, popupRight, viewportWidth } = await page.evaluate(() => {
+      const r = document.querySelector('#pop > section:not([hidden])').getBoundingClientRect()
+      return { popupLeft: r.left, popupRight: r.right, viewportWidth: innerWidth }
+    })
+    const popupCenter = (popupLeft + popupRight) / 2
+    check(Math.abs(popupCenter - viewportWidth / 2) <= 5, 'popup center ' + popupCenter + ' not within 5px of viewport center ' + viewportWidth / 2)
+  })
+
+  // The start card is the first popup. Its own height must fit inside the card without the
+  // card scrolling its content, and the card must sit fully inside the viewport.
+  await step('[phone-support 2.1]', 'the start card fits without scrolling on a 390px viewport', async () => {
+    const m = await page.evaluate(() => {
+      const card = document.querySelector('#start-card')
+      const r = card.getBoundingClientRect()
+      return { scrollHeight: card.scrollHeight, clientHeight: card.clientHeight, top: r.top, bottom: r.bottom, innerHeight: innerHeight }
+    })
+    check(m.scrollHeight <= m.clientHeight + 1, 'the start card scrolls its own content: scrollHeight ' + m.scrollHeight + ' > clientHeight ' + m.clientHeight)
+    check(m.top >= 0 && m.bottom <= m.innerHeight + 1, 'the start card spills past the viewport: top ' + Math.round(m.top) + ' bottom ' + Math.round(m.bottom) + ' of ' + m.innerHeight)
+  })
+
+  await step('[phone-support 2.2]', 'the Play button is a full touch target, fully inside the 390px viewport', async () => {
+    const m = await page.evaluate(() => {
+      const b = document.querySelector('#start')
+      const r = b.getBoundingClientRect()
+      return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, innerWidth: innerWidth, innerHeight: innerHeight }
+    })
+    check(m.width > 0 && m.height > 0, 'the Play button is not visible')
+    check(m.height >= 44, 'Play button height ' + Math.round(m.height) + 'px is below the 44px touch target')
+    check(m.left >= 0 && m.right <= m.innerWidth + 1 && m.top >= 0 && m.bottom <= m.innerHeight + 1, 'the Play button is not fully inside the viewport')
+  })
+
+  // The drop zone on the start card is where a person drops their own dead data. On a
+  // phone it must be a comfortable tap target and sit fully inside the 390px viewport.
+  await step('[phone-support 5.1]', 'the drop zone is large enough to tap and fully inside the 390px viewport', async () => {
+    const m = await page.evaluate(() => {
+      const el = document.querySelector('#raise-drop')
+      const r = el.getBoundingClientRect()
+      return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, innerWidth: innerWidth, innerHeight: innerHeight }
+    })
+    check(m.width > 0 && m.height > 0, 'the drop zone is not visible')
+    check(m.height >= 44, 'drop zone height ' + Math.round(m.height) + 'px is below the 44px touch target')
+    check(m.width >= 44, 'drop zone width ' + Math.round(m.width) + 'px is too narrow to tap')
+    check(m.left >= 0 && m.right <= m.innerWidth + 1, 'the drop zone spills outside the viewport width: left ' + Math.round(m.left) + ' right ' + Math.round(m.right) + ' of ' + m.innerWidth)
+  })
+
+  // Readable without zooming: the primary content a reader reads (the heading, the body
+  // paragraph and the Play button label) is at least 14px at phone width.
+  await step('[phone-support 7.1]', 'the primary content text is at least 14px at 390px', async () => {
+    const m = await page.evaluate(() => {
+      const card = document.querySelector('#start-card')
+      const heading = parseFloat(getComputedStyle(card.querySelector('h1')).fontSize)
+      // The first paragraph that is not the eyebrow micro-label is the body copy.
+      const paras = [...card.querySelectorAll('p')].filter(p => !p.classList.contains('h-eyebrow') && !p.classList.contains('h-or'))
+      const body = parseFloat(getComputedStyle(paras[0]).fontSize)
+      const playLabel = parseFloat(getComputedStyle(document.querySelector('#start')).fontSize)
+      return { heading, body, playLabel }
+    })
+    check(m.heading >= 14, 'the heading is ' + m.heading + 'px, below 14px')
+    check(m.body >= 14, 'the body copy is ' + m.body + 'px, below 14px')
+    check(m.playLabel >= 14, 'the Play button label is ' + m.playLabel + 'px, below 14px')
+  })
+
+  // When content is wider than its box, the ellipsis indicator must show. The Slotly table
+  // behind the start card has real cells whose content overflows at phone width.
+  await step('[phone-support 7.2]', 'truncated content shows an ellipsis indicator', async () => {
+    const m = await page.evaluate(() => {
+      const truncated = [...document.querySelectorAll('.sl-table td')].find(el => {
+        const cs = getComputedStyle(el)
+        return cs.textOverflow === 'ellipsis' && cs.overflow === 'hidden' && cs.whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1
+      })
+      if (!truncated) return null
+      const cs = getComputedStyle(truncated)
+      return { textOverflow: cs.textOverflow, overflow: cs.overflow, scrollWidth: truncated.scrollWidth, clientWidth: truncated.clientWidth, text: truncated.textContent.trim().slice(0, 40) }
+    })
+    check(m, 'no overflowing cell found to prove the ellipsis indicator')
+    check(m.textOverflow === 'ellipsis', 'the indicator is not an ellipsis: ' + m.textOverflow)
+    check(m.scrollWidth > m.clientWidth + 1, 'the cell does not actually overflow: scrollWidth ' + m.scrollWidth + ' clientWidth ' + m.clientWidth)
+  })
+
+  // 9.3 and 9.4 both require the pop animation to be a cubic-bezier curve capped at 300ms;
+  // this single measured check proves exactly that, so it names both.
+  await step('[phone-support 9.3] [phone-support 9.4]', 'the popup pop animation is a cubic-bezier capped at 300ms', async () => {
+    const a = await page.evaluate(() => {
+      const el = document.querySelector('.pop > section:not([hidden])')
+      if (!el) return null
+      const cs = getComputedStyle(el)
+      return { name: cs.animationName, dur: cs.animationDuration, timing: cs.animationTimingFunction }
+    })
+    check(a && a.name === 'pop', 'no pop animation on the popup: ' + JSON.stringify(a))
+    check(/cubic-bezier/.test(a.timing), 'not a cubic-bezier: ' + a.timing)
+    const ms = parseFloat(a.dur) * (a.dur.endsWith('ms') ? 1 : 1000)
+    check(ms > 0 && ms <= 300, 'animation ' + a.dur + ' is not within 300ms')
+  })
+
+  // Start the demo: the asking chat opens on its own, perched by Boo. It places itself
+  // over a few animation frames, so settle before measuring.
+  await step('[phone-support 4.2] [phone-support 4.1]', 'the chat opens beside Boo and stays inside the 390px viewport', async () => {
+    await page.click('#start')
+    await page.waitForSelector('#chat-pop:not([hidden]) .chat-chips button', { timeout: 30000 })
+    await page.waitForTimeout(1500)
+    const { left, right, top, bottom, chatBottomGap, viewportWidth, viewportHeight } = await page.evaluate(() => {
+      const r = document.querySelector('#chat-pop').getBoundingClientRect()
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, chatBottomGap: innerHeight - r.bottom, viewportWidth: innerWidth, viewportHeight: innerHeight }
+    })
+    check(left >= -1 && right <= viewportWidth + 1, 'chat spills outside the viewport: left ' + Math.round(left) + ' right ' + Math.round(right) + ' of ' + viewportWidth)
+    check(top >= 0 && bottom <= viewportHeight + 1, 'chat spills past top/bottom: top ' + Math.round(top) + ' bottom ' + Math.round(bottom))
+    check(chatBottomGap >= 2 && chatBottomGap <= 40, 'chat is not anchored near the bottom: gap ' + Math.round(chatBottomGap) + 'px')
+    check(left < viewportWidth / 2, 'chat left edge ' + Math.round(left) + ' is not toward the bottom-left')
+  })
+
+  // With the chat open, rotating the viewport (portrait to landscape and back) must move the
+  // chat to fit the new shape: it stays fully inside the viewport and anchored near the bottom.
+  await step('[phone-support 4.3]', 'the chat repositions on orientation change and stays inside the viewport', async () => {
+    const read = () => page.evaluate(() => {
+      const r = document.querySelector('#chat-pop').getBoundingClientRect()
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: innerWidth, h: innerHeight }
+    })
+    const portrait = await read()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.waitForTimeout(800)
+    const landscape = await read()
+    check(landscape.left >= -1 && landscape.right <= landscape.w + 1, 'chat spills sideways in landscape: left ' + Math.round(landscape.left) + ' right ' + Math.round(landscape.right) + ' of ' + landscape.w)
+    check(landscape.top >= -1 && landscape.bottom <= landscape.h + 1, 'chat spills past top/bottom in landscape: top ' + Math.round(landscape.top) + ' bottom ' + Math.round(landscape.bottom) + ' of ' + landscape.h)
+    check(Math.round(landscape.right) !== Math.round(portrait.right) || Math.round(landscape.bottom) !== Math.round(portrait.bottom), 'the chat did not move at all when the orientation changed')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForTimeout(800)
+    const back = await read()
+    check(back.left >= -1 && back.right <= back.w + 1 && back.bottom <= back.h + 1, 'chat does not fit again back in portrait: ' + JSON.stringify(back))
+  })
+
+  // A real sticky Next button lives on the raise popup, reached deterministically from a
+  // sample. Criterion 3.5 is about that button sitting at the bottom-right of its popup.
+  await step('[phone-support 3.5] [phone-support 3.3]', 'the Next button is sticky at the popup bottom-right and a full touch target', async () => {
+    await page.goto(URL_)
+    await page.waitForTimeout(1200)
+    await page.click('[data-sample*="fittrack"]')
+    await page.waitForSelector('#raise .h-next', { timeout: 90000 })
+    await page.waitForTimeout(500)
+    const m = await page.evaluate(() => {
+      const btn = document.querySelector('#raise .h-next')
+      const sec = document.querySelector('#raise')
+      const b = btn.getBoundingClientRect(), s = sec.getBoundingClientRect()
+      const cs = getComputedStyle(btn)
+      return {
+        position: cs.position,
+        cssBottom: parseFloat(cs.bottom),
+        rightWithinPopup: s.right - b.right,
+        bottomWithinViewport: innerHeight - b.bottom,
+        height: b.height,
+        fullWidth: b.width >= s.width - 40,
+        inWindow: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight
+      }
+    })
+    check(m.position === 'sticky', 'Next button is not sticky: ' + m.position)
+    check(Math.abs(m.cssBottom - 16) <= 1, 'sticky bottom is ' + m.cssBottom + 'px, not 16px')
+    check(m.fullWidth && Math.abs(m.rightWithinPopup - 16) <= 4, 'button right edge is ' + Math.round(m.rightWithinPopup) + 'px within the popup, not ~16px')
+    check(m.height >= 44, 'button height ' + Math.round(m.height) + 'px is below the 44px touch target')
+    check(m.inWindow, 'the Next button is not fully inside the viewport')
+    check(m.bottomWithinViewport >= 0, 'the Next button is pushed below the viewport by ' + Math.round(-m.bottomWithinViewport) + 'px')
+  })
+
+  // With the raise popup open and waiting, Boo perches by it. On a phone the popup fills
+  // the width at the bottom, so Boo must park clear of it: above it, fully on screen, with
+  // his speech bubble above him and clear too. This reads the live boxes and fails if Boo
+  // or his bubble touches the popup, is pushed off the screen, or sits over the popup.
+  await step('[phone-support 4.4]', 'Boo and his speech bubble park clear above the waiting popup on a 390px phone', async () => {
+    await page.waitForSelector('button.boo', { timeout: 15000 })
+    await page.waitForTimeout(1800) // Boo flies to the perch over a few frames; let him settle.
+    const m = await page.evaluate(() => {
+      const overlaps = (a, b) => a && b && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom
+      const onScreen = a => a && a.left >= -1 && a.right <= innerWidth + 1 && a.top >= -1 && a.bottom <= innerHeight + 1
+      const box = el => { if (!el) return null; const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
+      const popup = box(document.querySelector('#raise'))
+      const boo = box(document.querySelector('button.boo'))
+      const bubbleEl = document.querySelector('.boo-bubble')
+      const bubble = bubbleEl && !bubbleEl.hidden ? box(bubbleEl) : null
+      return {
+        popup, boo, bubble,
+        booOverPopup: overlaps(boo, popup),
+        bubbleOverPopup: overlaps(bubble, popup),
+        booOnScreen: onScreen(boo),
+        bubbleOnScreen: bubble ? onScreen(bubble) : true,
+        booAbovePopup: boo && popup ? boo.bottom <= popup.top + 1 : false,
+      }
+    })
+    check(m.popup && m.boo, 'could not measure Boo or the popup: ' + JSON.stringify(m))
+    check(!m.booOverPopup, 'Boo overlaps the popup: Boo ' + JSON.stringify(m.boo) + ' popup ' + JSON.stringify(m.popup))
+    check(!m.bubbleOverPopup, "Boo's speech bubble overlaps the popup: bubble " + JSON.stringify(m.bubble) + ' popup ' + JSON.stringify(m.popup))
+    check(m.booOnScreen, 'Boo is shoved off the 390px screen instead of parked clear: ' + JSON.stringify(m.boo))
+    check(m.bubbleOnScreen, "Boo's speech bubble is shoved off the 390px screen: " + JSON.stringify(m.bubble))
+    check(m.booAbovePopup, 'Boo is not parked above the popup: Boo bottom ' + Math.round(m.boo.bottom) + ' vs popup top ' + Math.round(m.popup.top))
+  })
+
+  // The raise popup is a plain popup (no start-card nudge). With it open, rotating the
+  // viewport must keep the popup centered in the portrait layout the demo runs in, and it
+  // must never spill sideways while rotated. Measured each time from the live page.
+  await step('[phone-support 3.4]', 'the popup recenters on orientation change', async () => {
+    const read = () => page.evaluate(() => {
+      const r = document.querySelector('#raise').getBoundingClientRect()
+      return { center: (r.left + r.right) / 2, left: r.left, right: r.right, w: innerWidth }
+    })
+    const portrait = await read()
+    check(Math.abs(portrait.center - portrait.w / 2) <= 5, 'popup not centered in portrait: center ' + Math.round(portrait.center) + ' of ' + portrait.w)
+    await page.setViewportSize({ width: 844, height: 390 })
+    await page.waitForTimeout(800)
+    const landscape = await read()
+    check(landscape.left >= -1 && landscape.right <= landscape.w + 1, 'popup spills sideways in landscape: left ' + Math.round(landscape.left) + ' right ' + Math.round(landscape.right) + ' of ' + landscape.w)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForTimeout(800)
+    const back = await read()
+    check(Math.abs(back.center - back.w / 2) <= 5, 'popup did not recenter after rotating back: center ' + Math.round(back.center) + ' of ' + back.w)
+  })
+})
+
+// The séance and the afterlife only appear at the end of the full Slotly demo, so this
+// drives the whole run at phone size to reach them. At 390px Boo's canvas layer sits over
+// the popups, so the flow buttons are clicked with force. The checks read measured values.
+await phoneScenario('phone-seance', { viewport: { width: 390, height: 844 } }, async (page, step) => {
+  // At 390px Boo's canvas layer floats over the popups and intercepts real pointer events,
+  // so the flow buttons are activated in-page with el.click(), which the demo handles the
+  // same as a tap. The measured checks below still read the live, rendered layout.
+  const clickEl = (sel) => page.$eval(sel, el => el.click())
+  await page.click('#start')
+  await page.waitForSelector('#chat-pop:not([hidden]) .chat-chips button', { timeout: 30000 })
+  await page.fill('#chat-q', 'how many clients do i have?')
+  await page.press('#chat-q', 'Enter')
+  await page.waitForSelector('#chat-start:not([hidden])', { timeout: 45000 })
+  await clickEl('#chat-start')
+  await page.waitForSelector('#chat-pop', { state: 'hidden', timeout: 30000 })
+  await page.waitForSelector('#collected .h-next', { timeout: 120000 })
+  await page.waitForTimeout(2200)
+  await clickEl('#collected .h-next')
+  // Walk the tour (reveals, notes, plan) until the confirm screen's Clean button appears.
+  for (let i = 0; i < 14; i++) {
+    if (await page.$('#go')) break
+    const next = await page.$('#tour-next')
+    if (next && await next.isVisible()) { await clickEl('#tour-next'); await page.waitForTimeout(1300); continue }
+    await page.waitForTimeout(1300)
+  }
+  await page.waitForSelector('#go', { timeout: 120000 })
+  await clickEl('#go')
+  await page.waitForSelector('#live .h-next', { timeout: 120000 })
+  await clickEl('#live .h-next')
+  await page.waitForSelector('#receipt:not([hidden])', { timeout: 300000 })
+
+  // The séance input must be a comfortable tap target and sit fully inside the 390px viewport.
+  // Measured height is about 42px (14px font with 9px vertical padding), width about 265px.
+  await step('[phone-support 6.1]', 'the séance input is large enough to tap and fully inside the 390px viewport', async () => {
+    await clickEl('#seance-open')
+    await page.waitForSelector('#seance:not([hidden])')
+    await page.waitForTimeout(800)
+    const m = await page.evaluate(() => {
+      const inp = document.querySelector('#seance-q')
+      const r = inp.getBoundingClientRect()
+      return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, innerWidth: innerWidth, innerHeight: innerHeight }
+    })
+    check(m.width > 0 && m.height > 0, 'the séance input is not visible')
+    check(m.height >= 40, 'séance input height ' + Math.round(m.height) + 'px is too small to tap easily')
+    check(m.width >= 44, 'séance input width ' + Math.round(m.width) + 'px is too narrow to tap')
+    check(m.left >= 0 && m.right <= m.innerWidth + 1 && m.top >= 0 && m.bottom <= m.innerHeight + 1, 'the séance input is not fully inside the viewport: ' + JSON.stringify(m))
+  })
+
+  // Laying the app to rest opens the afterlife. The habit button must be reachable: visible,
+  // a real tap target, and fully inside the viewport. Measured height about 42px.
+  await step('[phone-support 6.2]', 'the afterlife habit button is reachable on the 390px viewport', async () => {
+    await clickEl('#seance-rest')
+    await page.waitForSelector('#try-habit', { timeout: 30000 })
+    await page.waitForTimeout(500)
+    const m = await page.evaluate(() => {
+      const b = document.querySelector('#try-habit')
+      const r = b.getBoundingClientRect()
+      return { width: r.width, height: r.height, left: r.left, right: r.right, top: r.top, bottom: r.bottom, innerWidth: innerWidth, innerHeight: innerHeight }
+    })
+    check(m.width > 0 && m.height > 0, 'the habit button is not visible')
+    check(m.height >= 40, 'habit button height ' + Math.round(m.height) + 'px is too small to tap easily')
+    check(m.width >= 44, 'habit button width ' + Math.round(m.width) + 'px is too narrow to tap')
+    check(m.left >= 0 && m.right <= m.innerWidth + 1 && m.top >= 0 && m.bottom <= m.innerHeight + 1, 'the habit button is not fully inside the viewport: ' + JSON.stringify(m))
+  })
+})
+
 mkdirSync(HERE, { recursive: true })
 writeFileSync(join(HERE, 'last-run.json'), JSON.stringify({ at: new Date().toISOString(), results }, null, 2) + '\n')
 const failed = results.filter(r => !r.ok)

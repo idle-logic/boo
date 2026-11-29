@@ -5,6 +5,45 @@
 // The bottom of the work area, just above the taskbar, is the floor.
 
 export const GHOST = { w: 64, h: 64 }
+
+/**
+ * Adjust bounds for mobile devices.
+ * On mobile (width < 900px), reduce the roaming area to 80% of desktop size
+ * and center it within the viewport.
+ * 
+ * @param {Object} bounds - The original bounds { x, y, w, h }
+ * @param {number} [viewportWidth] - Optional viewport width to check for mobile mode
+ * @returns {Object} The adjusted bounds
+ */
+export function adjustBoundsForMobile(bounds, viewportWidth) {
+  // Mobile detection - same threshold used in web/utils.js
+  // Use provided viewportWidth for testing, otherwise check window.innerWidth
+  const isMobile = viewportWidth !== undefined 
+    ? viewportWidth < 900 
+    : (typeof window !== 'undefined' ? window.innerWidth < 900 : 
+       (typeof global.window !== 'undefined' ? global.window.innerWidth < 900 : false))
+  
+  if (!isMobile) {
+    return bounds
+  }
+  
+  // Calculate 80% of the desktop size
+  const scaleFactor = 0.8
+  
+  const newWidth = Math.floor(bounds.w * scaleFactor)
+  const newHeight = Math.floor(bounds.h * scaleFactor)
+  
+  // Center the smaller bounds within the original bounds
+  const newX = bounds.x + Math.floor((bounds.w - newWidth) / 2)
+  const newY = bounds.y + Math.floor((bounds.h - newHeight) / 2)
+  
+  return {
+    x: newX,
+    y: newY,
+    w: newWidth,
+    h: newHeight
+  }
+}
 export const PHYSICS = {
   gravity: 2400, // px/s^2
   walk: 90, // px/s

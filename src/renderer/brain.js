@@ -2,6 +2,7 @@
 // time, it returns where to go, which pose to show and what to say.
 
 import { GHOST, PHYSICS, reachable } from './world.js'
+import { isMobile } from '../../web/utils.js'
 
 export const SLEEP_AFTER_MS = 120_000
 /** In an alert, Boo waits where it is unless the cursor moves this far away. */
@@ -124,7 +125,7 @@ export class Brain {
       case 'guide':
         // Hover beside a form field while typing into it.
         this.mode = 'guide'
-        this.guide = { x: Number(event.x) || 0, y: Number(event.y) || 0, h: Number(event.h) || 0 }
+        this.guide = { x: Number(event.x) || 0, y: Number(event.y) || 0, w: Number(event.w) || 0, h: Number(event.h) || 0 }
         this.bubble = null
         this.say(text, now, { tone: 'work', ms: 6000 })
         break
@@ -232,8 +233,61 @@ export class Brain {
 
       case 'guide': {
         const g = this.guide
-        const tx = g ? (g.x - GHOST.w - 8 >= bounds.x ? g.x - GHOST.w - 8 : g.x + 8) : body.x
-        const ty = g ? g.y + g.h / 2 - GHOST.h / 2 : body.y
+        const hasDom = typeof window !== 'undefined'
+        const mobile = hasDom && isMobile()
+        const reducedMotion = hasDom && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+        // A point target (no width or height) is an exact spot the caller already worked
+        // out, like perch() keeping Boo clear of a popup on a phone. Fly straight to it.
+        if (g && !g.w && !g.h) {
+          intent = { move: 0, jump: false, fly: { x: g.x, y: g.y } }
+          const arrived = Math.hypot(g.x - body.x, g.y - body.y) < 6
+          flip = false
+          poseName = arrived ? (Math.floor(now / 200) % 2 ? 'knockA' : 'knockB') : `happy${tail}`
+          break
+        }
+
+        // Calculate horizontal perch position
+        // On mobile, perch closer to center with smaller offset to avoid blocking UI
+        // Desktop: 8-32px away, Mobile: 4-16px away (centered more)
+        let tx
+        if (!g) {
+          tx = body.x
+        } else if (mobile) {
+          // On mobile, center Boo more - use smaller offset and try to stay away from bottom
+          const fieldCenter = g.x + g.w / 2
+          // Try to keep Boo above the bottom 15% of screen on mobile
+          const safeY = bounds.y + bounds.h * 0.85
+          const isNearBottom = g.y > safeY
+          
+          if (isNearBottom && !reducedMotion) {
+            // If field is near bottom, perch above it with minimal offset
+            tx = fieldCenter - GHOST.w / 2
+          } else if (g.x - GHOST.w - 4 >= bounds.x) {
+            // Left of field with smaller mobile offset
+            tx = g.x - GHOST.w - 4
+          } else {
+            // Right of field
+            tx = g.x + g.w + 4
+          }
+        } else {
+          // Desktop: keep original behavior
+          tx = g.x - GHOST.w - 8 >= bounds.x ? g.x - GHOST.w - 8 : g.x + 8
+        }
+        
+        // Calculate vertical perch position
+        // On mobile, keep higher (less offset from top of field) to avoid bottom controls
+        let ty
+        if (!g) {
+          ty = body.y
+        } else if (mobile) {
+          // Mobile: perch higher above the field (5px offset vs 10px on desktop)
+          ty = g.y + 5
+        } else {
+          // Desktop: centered vertically
+          ty = g.y + g.h / 2 - GHOST.h / 2
+        }
+        
         intent = { move: 0, jump: false, fly: { x: tx, y: ty } }
         const arrived = Math.hypot(tx - body.x, ty - body.y) < 6
         flip = false

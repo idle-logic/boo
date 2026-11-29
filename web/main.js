@@ -18,6 +18,7 @@ import { PRESETS, FIELDS, autoMap, exportTo, proveExport, valueOf, headersFrom }
 import { certify, sha256 } from './certificate.js'
 import { applyEdits, cleanEdits, storeFrom } from './edits.js'
 import { createBoo as createPet } from './pet.js'
+import { isMobile, initOrientationDetection } from './utils.js'
 
 const $ = id => document.getElementById(id)
 const pause = ms => new Promise(r => setTimeout(r, ms))
@@ -102,14 +103,40 @@ function free() {
 }
 
 /** Boo flies to the side of the popup that is waiting for you and offers to talk. */
+// Boo's physics box is 64x64, his speech bubble sits roughly this tall above his head.
+const BOO_BOX = 64
+const BUBBLE_ROOM = 44
+
 function perch(text) {
   if (!pet || $('pop').hidden) return
   const r = rect($('pop'))
   if (!r.width) return
+
+  // On a phone the popup fills the width and sits at the bottom, so there is nowhere
+  // beside it. Park Boo in the clear band above the popup. If that band is too short
+  // for his whole box, shrink him until he fits, with his bubble room kept clear too.
+  if (isMobile()) {
+    const chat = $('chat-pop')
+    const roof = Math.min(r.top, chat.hidden ? r.top : rect(chat).top)
+    const gap = 8
+    // Room from the top of the viewport down to the popup (or chat), minus the bubble.
+    const room = roof - gap - BUBBLE_ROOM
+    const size = Math.max(0.5, Math.min(1, room / BOO_BOX))
+    pet.setSize(size)
+    // Boo draws scaled up from the bottom of his 64px physics box. We want the drawn bottom
+    // to land just above the popup, so the physics box bottom (body.y + 64) sits there too.
+    const y = roof - gap - BOO_BOX
+    const x = Math.max(8, Math.min(innerWidth - BOO_BOX - 8, r.left + r.width / 2 - BOO_BOX / 2))
+    pet.handle({ type: 'guide', x, y: Math.max(gap, y), h: 0, text })
+    pet.handle({ type: 'wait', text })
+    return
+  }
+
+  pet.setSize(1)
   // Far enough out that Boo's speech bubble clears the popup too.
   const out = 110
-  const roomLeft = r.left - out - 64 - 16 > 0
-  const x = roomLeft ? r.left - out : Math.min(innerWidth - 8, r.right + 64 + 8 + out)
+  const roomLeft = r.left - out - BOO_BOX - 16 > 0
+  const x = roomLeft ? r.left - out : Math.min(innerWidth - 8, r.right + BOO_BOX + 8 + out)
   pet.handle({ type: 'guide', x, y: r.bottom - 70, h: 0, text })
   pet.handle({ type: 'wait', text })
 }
@@ -223,7 +250,117 @@ const POP_AT = { collected: 'right', tour: 'right', found: 'center', live: 'cent
 const show = id => {
   for (const x of ['start-card', 'collected', 'tour', 'found', 'live', 'confirm', 'moving', 'proof', 'receipt', 'seance', 'raise', 'export']) $(x).hidden = x !== id
   $('pop').dataset.pos = POP_AT[id] ?? 'center'
+  recenterPopup()
 }
+
+/** Recenter the popup when the viewport changes. Mobile recenters more frequently (100ms) to handle rotation. */
+let recenterTimer = null
+const recenterPopup = () => {
+  const pop = $('pop')
+  if (!pop || pop.hidden) return
+  
+  const pos = pop.dataset.pos
+  const delay = isMobile() ? 100 : 250
+  
+  // Clear any pending recenter timer
+  if (recenterTimer) clearTimeout(recenterTimer)
+  
+  // Debounce recentering
+  recenterTimer = setTimeout(() => {
+    // On mobile, popups use CSS fixed positioning, so we just need to ensure chat doesn't block them
+    if (isMobile()) {
+      // Check if chat is open
+      const chat = $('chat-pop')
+      if (!chat.hidden) {
+        const chatRect = chat.getBoundingClientRect()
+        const frameRect = rect(document.querySelector('.browser'))
+        const chatBottom = chatRect.bottom - frameRect.top
+        
+        // Popups on mobile use bottom: 16px, which positions them at the bottom
+        // We need to make sure chat doesn't overlap with popup
+        // The popup's effective top is frameHeight - popupHeight - 16
+        const popupHeight = pop.offsetHeight
+        const popupBottom = frameRect.height - 16
+        const popupTop = popupBottom - popupHeight
+        
+        // If chat bottom is higher than popup top, chat is blocking popup
+        // Adjust popup to be above chat with 16px gap
+        if (chatBottom > popupTop) {
+          // Position popup above chat
+          const gap = 16
+          pop.style.bottom = `auto`
+          pop.style.top = `${chatBottom - popupHeight - gap}px`
+          pop.style.left = `16px`
+          pop.style.right = `16px`
+          pop.dataset.pos = 'center' // override pos for mobile chat collision
+        }
+      }
+      return // on mobile, CSS handles the rest
+    }
+    
+    const frame = rect(document.querySelector('.browser'))
+    const popRect = pop.getBoundingClientRect()
+    const frameRect = frame
+    
+    // Get current position from CSS data-pos
+    let left = 0
+    let transform = 'none'
+    
+    // Recalculate based on data-pos
+    if (pos === 'center') {
+      left = frameRect.left + frameRect.width / 2 - popRect.width / 2
+      // Keep within viewport bounds
+      const maxLeft = frameRect.left + frameRect.width - popRect.width - 16
+      left = Math.max(frameRect.left + 16, Math.min(left, maxLeft))
+    } else if (pos === 'right') {
+      left = frameRect.left + frameRect.width - popRect.width - 24
+      left = Math.max(frameRect.left + 16, left)
+    } else if (pos === 'left') {
+      left = frameRect.left + 24
+      const maxLeft = frameRect.left + frameRect.width - popRect.width - 24
+      left = Math.min(left, maxLeft)
+    }
+    
+    // Calculate top position (popup is at top: 64px in CSS)
+    let top = 64
+    const maxHeight = frameRect.top + frameRect.height - 96 // bottom: 96px in CSS
+    const popHeight = popRect.height
+    
+    // Check if chat is open
+    const chat = $('chat-pop')
+    const chatOpen = !chat.hidden
+    let chatRect = null
+    
+    if (chatOpen) {
+      chatRect = chat.getBoundingClientRect()
+    }
+    
+    // Adjust popup position to avoid chat
+    if (chatOpen && chatRect) {
+      // Calculate minimum 16px gap between popup bottom and chat top
+      const chatTop = chatRect.top - frameRect.top
+      const minTopForChat = chatTop - popHeight - 16
+      
+      // If popup would overlap with chat, position it above the chat
+      if (top < chatTop) {
+        // Position popup above chat with at least 16px gap
+        top = Math.max(64, Math.min(minTopForChat, top))
+      }
+    }
+    
+    // Ensure popup stays within viewport
+    if (top + popHeight > maxHeight) {
+      top = maxHeight - popHeight
+    }
+    top = Math.max(64, top)
+    
+    // Apply new position
+    pop.style.left = `${left}px`
+    pop.style.top = `${top}px`
+    pop.style.transform = 'none'
+  }, delay)
+}
+
 const gem = (on, model) => (on ? `<span class="gem" title="${esc(model || 'Gemini')}">✦ Gemini</span>` : '')
 const ui = {
   /** What Boo is doing right now, in one plain line: in the panel and as a caption over the apps. */
@@ -1528,6 +1665,39 @@ function openChat({ question = '', chips = [] } = {}) {
   $('chat-reply').hidden = true
   $('chat-q').placeholder = question ? 'Or type your own…' : 'Ask Boo, or tell it what to fix'
   box.style.right = 'auto'
+  
+  // On mobile, adjust popup position if chat would block it
+  if (isMobile()) {
+    const pop = $('pop')
+    if (!pop.hidden) {
+      const frame = rect(document.querySelector('.browser'))
+      const chatRect = getChatRectForPositioning(box)
+      const popRect = pop.getBoundingClientRect()
+      const frameRect = frame
+      
+      // Calculate popup's current position in frame coordinates
+      const popBottom = popRect.bottom - frameRect.top
+      const popTop = popRect.top - frameRect.top
+      const popHeight = pop.offsetHeight
+      
+      // Calculate where chat will be
+      const frameBottom = frameRect.height - 10
+      const h = Math.min(box.offsetHeight || 200, frameRect.height * 0.4)
+      const chatTop = frameBottom - h
+      
+      // Check if chat would overlap with popup
+      if (chatTop < popBottom) {
+        // Chat would block popup - move popup above chat
+        const gap = 16
+        pop.style.bottom = `auto`
+        pop.style.top = `${chatTop - popHeight - gap}px`
+        pop.style.left = `16px`
+        pop.style.right = `16px`
+        pop.dataset.pos = 'center'
+      }
+    }
+  }
+  
   holdStill()
   cancelAnimationFrame(chatFollow)
   const follow = () => {
@@ -1536,6 +1706,30 @@ function openChat({ question = '', chips = [] } = {}) {
   }
   follow()
   $('chat-q').focus({ preventScroll: true })
+}
+
+/** Check if two rectangles overlap */
+function rectOverlaps(a, b) {
+  return a.left < b.left + b.width &&
+         a.left + a.width > b.left &&
+         a.top < b.top + b.height &&
+         a.top + a.height > b.top
+}
+
+/** Get chat rect for positioning calculations without actually applying styles */
+function getChatRectForPositioning(box) {
+  const frame = rect(document.querySelector('.browser'))
+  const w = box.offsetWidth || 360
+  const h = Math.min(box.offsetHeight || 200, frame.height * 0.4)
+  const frameBottom = frame.height - 10
+  const chatTop = frameBottom - h
+  
+  return {
+    left: frame.width / 2 - w / 2,
+    top: chatTop,
+    width: w,
+    height: h
+  }
 }
 
 /** While Boo is talking to you, it stays put under its bubble. */
@@ -1548,30 +1742,74 @@ let chatFollow = 0
 /** The bubble sits just above Boo (or below, near the top) and follows if you drag Boo. */
 function placeChat() {
   const box = $('chat-pop')
-  const b = pet ? pet.box : boo.box
-  const frame = rect(document.querySelector('.browser'))
-  const w = box.offsetWidth || 360
-  const h = box.offsetHeight || 200
-  const bx = b.x - frame.left
-  const by = b.y - frame.top
-  const fit = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-  let left = fit(bx - w / 2 + 32, 10, frame.width - w - 10)
-  let top
-  let side = 'above'
-  if (by - h - 14 >= 50) top = by - h - 14
-  else if (by + 80 + h <= frame.height - 10) (top = by + 80), (side = 'below')
-  else {
-    // No room above or below: sit beside Boo, fully inside the window.
-    side = bx + 64 + 16 + w <= frame.width - 10 ? 'right' : 'left'
-    left = side === 'right' ? bx + 64 + 16 : fit(bx - w - 16, 10, frame.width - w - 10)
-    top = fit(by + 32 - h / 2, 50, frame.height - h - 10)
+  if (isMobile()) {
+    // On mobile, position chat at the bottom, but check for popups
+    const frame = rect(document.querySelector('.browser'))
+    const w = box.offsetWidth || 360
+    const h = Math.min(box.offsetHeight || 200, frame.height * 0.4)
+    box.classList.add('mobile-chat')
+    box.style.left = `50%`
+    box.style.width = `${Math.min(w, frame.width - 20)}px`
+    box.style.height = `${h}px`
+    box.style.transform = `translateX(-50%)`
+    
+    // Check if popup is open
+    const pop = $('pop')
+    if (!pop.hidden) {
+      const popRect = pop.getBoundingClientRect()
+      const frameRect = frame
+      const popBottom = popRect.bottom - frameRect.top
+      
+      // Calculate available space at bottom (avoiding popup)
+      const popupGap = 16 // minimum gap between popup bottom and chat top
+      const minChatTop = popBottom + popupGap
+      
+      // Chat should be at bottom of frame, but not overlap popup
+      const frameBottom = frameRect.height - 10 // leave 10px from bottom of frame
+      let chatTop = frameBottom - h
+      
+      // If popup is in the way, position chat above it
+      if (chatTop < minChatTop) {
+        // Position chat above the popup
+        chatTop = Math.max(50, minChatTop) // ensure minimum top margin from top of frame
+      }
+      
+      box.style.top = `${chatTop}px`
+      box.style.bottom = ``
+    } else {
+      // No popup, position at bottom
+      box.style.top = ``
+      box.style.bottom = `10px`
+    }
+  } else {
+    // Desktop: existing floating behavior near Boo
+    const b = pet ? pet.box : boo.box
+    const frame = rect(document.querySelector('.browser'))
+    const w = box.offsetWidth || 360
+    const h = box.offsetHeight || 200
+    const bx = b.x - frame.left
+    const by = b.y - frame.top
+    const fit = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+    let left = fit(bx - w / 2 + 32, 10, frame.width - w - 10)
+    let top
+    let side = 'above'
+    if (by - h - 14 >= 50) top = by - h - 14
+    else if (by + 80 + h <= frame.height - 10) (top = by + 80), (side = 'below')
+    else {
+      // No room above or below: sit beside Boo, fully inside the window.
+      side = bx + 64 + 16 + w <= frame.width - 10 ? 'right' : 'left'
+      left = side === 'right' ? bx + 64 + 16 : fit(bx - w - 16, 10, frame.width - w - 10)
+      top = fit(by + 32 - h / 2, 50, frame.height - h - 10)
+    }
+    box.style.left = `${left}px`
+    box.style.top = `${fit(top, 10, frame.height - h - 10)}px`
+    box.style.bottom = ``
+    box.style.width = ``
+    box.style.height = ``
+    box.style.transform = ``
+    box.classList.remove('mobile-bottom')
   }
-  box.style.left = `${left}px`
-  box.style.top = `${fit(top, 10, frame.height - h - 10)}px`
-  box.dataset.side = side
-  box.classList.toggle('below', side === 'below')
-  // The tail points at Boo even when the bubble is pushed in from an edge.
-  box.style.setProperty('--tail', `${fit(bx + 32 - left, 24, w - 24)}px`)
+  box.dataset.side = isMobile() ? 'bottom' : (box.dataset.side || 'above')
 }
 function closeChat() {
   $('chat-pop').hidden = true
@@ -1585,6 +1823,19 @@ $('chat-chips').addEventListener('click', e => {
   if (!c) return
   $('chat-q').value = c.textContent
   $('chat-form').requestSubmit()
+})
+
+// Initialize orientation detection on load
+initOrientationDetection()
+
+// Recenter popup on viewport changes (resize, rotate)
+window.addEventListener('resize', () => {
+  // Debounced in recenterPopup
+  recenterPopup()
+})
+window.addEventListener('orientationchange', () => {
+  // Additional handler for mobile rotation
+  setTimeout(recenterPopup, 300)
 })
 
 window.__haunt = { store, old, views, ui, feed: feedLines, boo, get read() { return read }, get findings() { return findings } }

@@ -2,7 +2,7 @@
 // and lets you grab and throw it. Everything else on screen stays clickable.
 
 import { pose, LANTERN, SIZE, canGaze, gazeToward } from './sprites.js'
-import { GHOST, ledgesFromWindows, step } from './world.js'
+import { GHOST, ledgesFromWindows, step, adjustBoundsForMobile } from './world.js'
 import { Brain } from './brain.js'
 
 const api = window.haunt
@@ -68,7 +68,8 @@ let lastWindows = []
 let cursor = null
 
 api?.onGeometry(g => {
-  world = g
+  // Adjust bounds for mobile devices (smaller roaming area)
+  world = adjustBoundsForMobile(g, window.innerWidth)
   ledges = ledgesFromWindows(lastWindows, world)
 })
 api?.onWindows(windows => {

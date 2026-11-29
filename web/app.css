@@ -378,6 +378,13 @@ fieldset.idl-field legend { margin-bottom: 4px; }
   .viewport.split .pane + .pane { border-left: none; border-top: 6px solid #e3e6ec; }
   .haunt { width: auto; border-left: none; border-top: 1px solid #e3e0f0; order: -1; }
   .h-body { overflow: visible; }
+  
+  /* Mobile chat at bottom of screen */
+  .chat-pop.mobile-chat { position: fixed; top: auto; bottom: 10px; left: 50% !important; right: auto !important; width: min(380px, calc(100vw - 20px)) !important; max-height: 40vh; overflow-y: auto; transform: translateX(-50%); border-radius: 12px; }
+  .chat-pop.mobile-chat::after { display: none; }
+  
+  /* Mobile chat form needs its own scrollable area */
+  .chat-pop.mobile-chat .h-chat-reply { max-height: calc(40vh - 120px); overflow-y: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -862,3 +869,175 @@ body:has(#chat-pop:not([hidden])) .boo-bubble, body:has(#chat-pop:not([hidden]))
 .h-wide { width: 100%; margin-top: 8px; }
 .h-samples { flex-wrap: wrap; }
 .h-samples button { flex: 1 1 30%; }
+
+/* ------------------------------------------------------------- phone support: 390�844 viewport */
+
+@media (max-width: 390px) {
+  /* Browser and viewport */
+  .browser { margin: 0 8px; width: 100%; max-width: 100%; border-radius: 0; }
+  .viewport { flex-direction: column; }
+  .pane { min-height: 70vh; }
+  
+  /* Chrome header - shrink for mobile */
+  .chrome { height: 38px; padding: 0 8px 0 10px; gap: 6px; }
+  .tabs { gap: 3px; }
+  .tab { height: 30px; max-width: 160px; font-size: 11px; padding: 0 10px; }
+  .tab.on { border-radius: 7px 7px 0 0; }
+  .ext { width: 30px; height: 26px; }
+  .ext::after { content: ''; position: absolute; right: 36px; font-size: 11px; }
+  
+  /* Boo button - larger touch target */
+  .boo { width: 72px; height: 72px; }
+  .boo canvas { width: 72px; height: 72px; }
+  .boo-bubble { max-width: 220px; font-size: 12px; }
+  
+  /* Popup - centered horizontally with 16px margins */
+  .pop { position: fixed; top: 56px; bottom: 16px; left: 0 !important; right: 0 !important; width: auto !important; transform: none !important; }
+  .pop > section { max-height: calc(100vh - 80px); width: min(380px, calc(100vw - 32px)) !important; margin: 0 auto !important; padding: 16px 16px; }
+  .pop > .h-start { width: min(380px, calc(100vw - 32px)) !important; margin: 0 auto !important; padding: 18px; }
+  
+  /* Start card buttons - larger touch targets */
+  .pop .h-start { display: flex; flex-direction: column; }
+  .pop .h-start .h-btn { padding: 15px 16px; font-size: 15px; min-height: 56px; width: calc(100% + 36px); margin: 0 -18px; margin-top: auto; }
+  .h-samples button { min-height: 48px; padding: 10px 8px; }
+  
+  /* Main buttons in popup - at bottom, in reach */
+  .pop > section .h-next, .pop > section #go, .pop > section #tour-next, .pop > section #tour-start {
+    position: sticky; bottom: 16px; left: 0; right: 0; width: auto; margin: 10px 0 0; min-height: 56px; padding: 13px 16px; font-size: 16px;
+  }
+  .pop > section #tour-next { width: auto !important; }
+  
+  /* Chat positioning - above keyboard area on mobile */
+  .chat-pop { position: fixed; top: auto; bottom: 100px; right: 16px; left: auto !important; width: min(340px, calc(100vw - 32px)) !important; max-height: calc(100vh - 150px); overflow-y: auto; }
+  /* Mobile chat at bottom with its own scroll area */
+  .chat-pop.mobile-chat { position: fixed; top: auto; bottom: 10px; left: 50% !important; right: auto !important; width: min(380px, calc(100vw - 20px)) !important; max-height: 40vh; overflow-y: auto; transform: translateX(-50%); border-radius: 12px; }
+  .chat-pop.mobile-chat::after { display: none; }
+  
+  /* Mobile bottom-left positioning (below Boo) */
+  .chat-pop.mobile-bottom { position: fixed; top: auto; bottom: 10px; left: auto !important; right: auto !important; width: min(340px, calc(100vw - 32px)) !important; max-height: 40vh; overflow-y: auto; border-radius: 12px; }
+  .chat-pop.mobile-bottom::after { bottom: auto; top: -12px; left: 32px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  
+  /* Boo beside popup when chat opens */
+  body:has(.chat-pop:not([hidden])) .boo-bubble { display: none; }
+  
+  /* Captions and act banners */
+  .caption, .act-banner { position: fixed; right: 16px; left: 16px !important; width: calc(100% - 32px) !important; max-width: none !important; }
+  
+  /* Font sizes for mobile */
+  body { font-size: 14px; }
+  .h-start h1 { font-size: 20px; }
+  h2 { font-size: 17px; }
+  .h-eyebrow { font-size: 10.5px; }
+  
+  /* Code and small text */
+  code, .h-map code { font-size: 11px; }
+  
+  /* List items */
+  .h-finds li, .h-clean li, .h-map > li { font-size: 12.5px; }
+  
+  /* Ghosts and agents */
+  .ghost-tag { font-size: 9px; padding: 1px 5px; }
+  .ghost-bubble { max-width: 200px; font-size: 12px; }
+  
+  /* Boo perching - beside popup at bottom-right */
+  .boo-bubble[style*='perch'] { position: fixed; bottom: 100px; }
+  
+  /* Section padding */
+  .pop > section { padding: 14px 16px; }
+  
+  /* Confirm popup wider */
+  .pop:has(> #confirm:not([hidden])) { width: min(580px, calc(100vw - 32px)) !important; }
+  .pop #confirm .h-map { grid-template-columns: 1fr; gap: 4px 12px; }
+  .pop #confirm .h-map > li { grid-template-columns: 1fr auto; }
+  
+  /* Export popup */
+  .pop > .h-export { width: min(360px, calc(100vw - 32px)) !important; }
+  
+  /* S�ance popup */
+  .pop > .h-seance { width: min(360px, calc(100vw - 32px)) !important; padding: 14px; }
+  
+  /* Drop zone */
+  .h-drop { padding: 16px; min-height: 56px; }
+  
+  /* Sample buttons 2 columns */
+  .h-samples { gap: 6px; }
+  .h-samples button { flex: 1 1 48%; }
+  
+  /* Raised popup */
+  .pop > #raise { max-width: min(520px, calc(100vw - 32px)); }
+  
+  /* Chapter pills smaller */
+  .h-chapters li { font-size: 10px !important; padding: 3px 8px; }
+  .h-chapters li span { width: 22px !important; height: 18px !important; font-size: 9px !important; }
+  
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    .pop > section, .pop[data-pos='center'], .pop[data-pos='right'], .pop[data-pos='left'],
+    .boo, .boo-bubble, .ghost-bubble, .caption, .act-banner, .intro, .intro-ghost,
+    .wk-dim, .wk-mark, .wk-link, .tombstone, .h-chapters, .h-chapters li,
+    .h-samples button, .h-btn, .h-drop, .chat-pop, .pop > .h-export, .pop > .h-seance {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pop { from { transform: scale(0.92); } }
+  }
+}
+/* ------------------------------------------------------------- responsive utilities */
+
+/* Mobile-only: show only on mobile (width < 900px), hide on desktop */
+.h-mobile-only {
+  display: none;
+}
+
+/* Desktop-only: show only on desktop (width >= 900px), hide on mobile */
+.h-desktop-only {
+  display: block;
+}
+
+/* Text truncation with ellipsis for single-line text */
+.h-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Orientation detection classes (applied via JavaScript) */
+.h-portrait {
+  /* Styles for portrait orientation (height >= width) */
+}
+
+.h-landscape {
+  /* Styles for landscape orientation (width > height) */
+}
+
+/* ------------------------------------------------------------- small screens */
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  .browser { position: static; margin: 8px; min-height: calc(100vh - 16px); }
+  .viewport { flex-direction: column; }
+  .pane { min-height: 70vh; }
+  .viewport.split .pane + .pane { border-left: none; border-top: 6px solid #e3e6ec; }
+  .haunt { width: auto; border-left: none; border-top: 1px solid #e3e0f0; order: -1; }
+  .h-body { overflow: visible; }
+  
+  /* Mobile chat at bottom of screen */
+  .chat-pop.mobile-chat { position: fixed; top: auto; bottom: 10px; left: 50% !important; right: auto !important; width: min(380px, calc(100vw - 20px)) !important; max-height: 40vh; overflow-y: auto; transform: translateX(-50%); border-radius: 12px; }
+  .chat-pop.mobile-chat::after { display: none; }
+  
+  /* Mobile chat form needs its own scrollable area */
+  .chat-pop.mobile-chat .h-chat-reply { max-height: calc(40vh - 120px); overflow-y: auto; }
+  
+  /* Mobile utilities override */
+  .h-mobile-only { display: block; }
+  .h-desktop-only { display: none; }
+  
+  /* Mobile bottom-left positioning (below Boo) */
+  .chat-pop.mobile-bottom { position: fixed; top: auto; bottom: 10px; left: auto !important; right: auto !important; width: min(340px, calc(100vw - 32px)) !important; max-height: 40vh; overflow-y: auto; border-radius: 12px; }
+  .chat-pop.mobile-bottom::after { bottom: auto; top: -12px; left: 32px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

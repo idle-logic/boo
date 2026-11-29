@@ -78,6 +78,28 @@ GEMINI_ENV_FILE=path/to/.env node tools/serve-site.mjs 4317
 
 The AI planning step uses a free Gemini key from [Google AI Studio](https://aistudio.google.com), in `GEMINI_API_KEY`. Without one, Boo plans with built-in rules and says so.
 
+## Test it on a phone
+
+The demo is built mobile first and targets a 390x844 phone (a tall portrait screen).
+
+1. Serve it locally: `node tools/serve-site.mjs 4317`.
+2. Open `http://localhost:4317` in a desktop browser, open the dev tools device toolbar, and pick a 390x844 viewport (or any phone).
+3. Play the whole story to the end: Collect, Analyse, Clean, Migrate, Verify, then the séance, the burial and the afterlife. Rotate to landscape partway through to see popups recentre.
+
+The browser steps check the same thing automatically. `tests/e2e/run.mjs` runs a Playwright viewport of `{ width: 390, height: 844 }` (including a reduced-motion pass), and every phone step is tagged with the acceptance criterion it proves, like `[phone-support 3.5]`. Run them with `npm run serve` then `npm run e2e`.
+
+### How the responsive design works
+
+- **Nothing scrolls sideways** between 320px and 480px wide. The browser frame fills the width and the body hides horizontal overflow.
+- **Popups fill the width and keep their button in reach.** A popup is `min(380px, 100% - 32px)` wide, centred, with 16px either side. Its content scrolls inside the popup, never the page, and the Next button is sticky at the bottom-right so it is always a thumb away.
+- **Touch targets are big.** Buttons are at least 44px tall, 48px for sample buttons, and 56px for the big ones like Play and Next. Boo itself grows to a 72px target on a phone.
+- **Boo moves out of the way.** On a portrait phone Boo perches above the popup; on a wider or landscape screen it perches beside it. The chat opens below Boo and shifts so it never covers the popup.
+- **Text that will not fit ends in an ellipsis,** never cut off silently.
+- **Motion is optional.** With `prefers-reduced-motion` set, every transition collapses to 0.01ms and animations start fully shown, so the content is always there.
+- **One switch decides phone from desktop:** `isMobile()` in `web/utils.js` is true below 900px wide, and orientation (portrait or landscape) is tracked on resize and rotation, debounced to one frame.
+
+The responsive styles live at the end of `web/app.css` (`@media (max-width: 900px)` and `@media (max-width: 390px)`), the positioning logic is in `web/main.js` (`perch` and the chat placement) and `web/pet.js` (Boo's roaming and corner nap), and the mobile and orientation helpers are in `web/utils.js`.
+
 ## Checks
 
 ```bash
@@ -89,6 +111,7 @@ npm run serve        # then: npm run e2e  (46 browser steps in Edge: the demo, a
 
 Among them:
 
+- The demo fits a phone. A 390x844 scenario in `tests/e2e/run.mjs` proves, on the running page, that nothing scrolls sideways, popups fit and centre, buttons stay in reach, and the chat opens beside Boo. Each step is tagged with the acceptance criterion it proves, like `[phone-support 1.1]`, so a regression throws.
 - Every workaround in the notes and names reads back to the real record, and the demo engine matches its hidden truth to the dollar.
 - Whatever Gemini answers, nothing ungrounded in the original text gets through.
 - A certificate with one changed byte fails its seal; a raise replays to the same certificate.

@@ -399,6 +399,17 @@ export function createBoo({ windows, bounds, onClick = () => {}, colour = 'norma
     gulp() {
       squash = 0.3
     },
+    /** How big Boo is drawn: 1 is full. Used to shrink him out of a popup's way on a phone. */
+    setSize(s) {
+      targetSize = s
+    },
+    get size() {
+      return targetSize
+    },
+    /** The box Boo would fill at a given size, at his current spot. */
+    boxAt(s = targetSize) {
+      return { x: body.x, y: body.y, w: GHOST.w * s, h: GHOST.h * s }
+    },
     /** Shrink to nothing. Resolves when gone. */
     vanish() {
       targetSize = 0

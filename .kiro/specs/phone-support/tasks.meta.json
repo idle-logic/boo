@@ -1,0 +1,364 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "2.1 Add mobile detection utility": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890201977
+      },
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890210748
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892429902
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892446283
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892473126
+      }
+    ],
+    "2.2 Adjust roaming area": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202216
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430063
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892509653
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892866425
+      }
+    ],
+    "2.3 Update perch logic": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202321
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430174
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892510260
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892866659
+      }
+    ],
+    "2.4 Fix popup recentering": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202410
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430312
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892510600
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892866991
+      }
+    ],
+    "3.1 Add mobile chat positioning": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202540
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430475
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892884225
+      },
+      {
+        "executionId": "c96b5c7f-396d-4901-a637-d4d07b01f92d",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795952206373
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795957714442
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795957720577
+      }
+    ],
+    "3.2 Ensure chat doesn't block popups": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202671
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430580
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892884421
+      },
+      {
+        "executionId": "c96b5c7f-396d-4901-a637-d4d07b01f92d",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795952206440
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795957714510
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795957720657
+      }
+    ],
+    "5.1 Create mobile CSS utilities": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202799
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430682
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958503475
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958516479
+      }
+    ],
+    "5.2 Add orientation detection": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890202909
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430784
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958503553
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958516626
+      }
+    ],
+    "6. Run unit tests for responsive utilities": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203003
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430882
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958525400
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958565944
+      }
+    ],
+    "7. Run E2E tests on 390×844 viewport": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203141
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892430976
+      },
+      {
+        "executionId": "6c750194-fa07-4df9-bd8a-ba2cc7150330",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795958569159
+      },
+      {
+        "executionId": "bd0906f7-f53c-451b-a080-2ffd7b6be63b",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795959707755
+      },
+      {
+        "executionId": "e5195194-2b5e-4f1b-a8e7-86a7b2555fc7",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795960485736
+      },
+      {
+        "executionId": "e5195194-2b5e-4f1b-a8e7-86a7b2555fc7",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795962910853
+      }
+    ],
+    "8. Verify demo flows work end-to-end": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203258
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892431072
+      },
+      {
+        "executionId": "611a3f62-85ab-4b29-b102-8e2e885cc125",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795963020827
+      },
+      {
+        "executionId": "fde8103a-5c56-494c-9a1a-d9f3d8bc9fab",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795963813030
+      },
+      {
+        "executionId": "fde8103a-5c56-494c-9a1a-d9f3d8bc9fab",
+        "chatSessionId": "sess_dbe74959-8610-439e-b1cd-b74d7c6e3ffd",
+        "timestamp": 1795968140810
+      }
+    ],
+    "9.1 Add mobile testing notes to README": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203361
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892431188
+      }
+    ],
+    "9.2 Document responsive design principles": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203501
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892431333
+      }
+    ],
+    "10. Checkpoint - Final review": [
+      {
+        "executionId": "604bb0e7-cb4e-4295-b72e-b8fd4011fe11",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795890203644
+      },
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892431434
+      },
+      {
+        "executionId": "31d96dc9-8ca9-4707-8655-d3ab71068f2a",
+        "chatSessionId": "sess_85f5264e-d3e2-465a-95a2-da139d4f7ba0",
+        "timestamp": 1795969955295
+      },
+      {
+        "executionId": "31d96dc9-8ca9-4707-8655-d3ab71068f2a",
+        "chatSessionId": "sess_85f5264e-d3e2-465a-95a2-da139d4f7ba0",
+        "timestamp": 1795972103410
+      }
+    ],
+    "2. Update Boo positioning logic for mobile": [
+      {
+        "executionId": "3eefecd7-8acd-4e5d-846b-209697844f13",
+        "chatSessionId": "sess_36888510-1b84-4a99-bead-43ea2785f4d8",
+        "timestamp": 1795892867189
+      }
+    ],
+    "5. Add responsive utilities": [
+      {
+        "executionId": "c96b5c7f-396d-4901-a637-d4d07b01f92d",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795952206524
+      },
+      {
+        "executionId": "c96b5c7f-396d-4901-a637-d4d07b01f92d",
+        "chatSessionId": "sess_5b0cd881-089e-4111-b308-bb7a6210e558",
+        "timestamp": 1795955902529
+      }
+    ],
+    "9. Update documentation": [
+      {
+        "executionId": "8fc22cb8-26b1-4c9b-8ac0-3b1790b0a573",
+        "chatSessionId": "sess_85f5264e-d3e2-465a-95a2-da139d4f7ba0",
+        "timestamp": 1795969696658
+      },
+      {
+        "executionId": "8fc22cb8-26b1-4c9b-8ac0-3b1790b0a573",
+        "chatSessionId": "sess_85f5264e-d3e2-465a-95a2-da139d4f7ba0",
+        "timestamp": 1795969906143
+      }
+    ]
+  }
+}

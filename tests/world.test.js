@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { GHOST, ledgesFromWindows, step, floorLedge, reachable, JUMP_HEIGHT } from '../src/renderer/world.js'
+import { GHOST, ledgesFromWindows, step, floorLedge, reachable, JUMP_HEIGHT, adjustBoundsForMobile } from '../src/renderer/world.js'
 
 const bounds = { x: 0, y: 0, w: 1920, h: 1040 }
 
@@ -94,4 +94,89 @@ test('a jump reaches a ledge listed as reachable', () => {
   body = step(body, { move: 0, jump: true }, [ledge], bounds, 1 / 60)
   for (let i = 0; i < 120 && body.ground !== ledge; i++) body = step(body, { move: 0, jump: false }, [ledge], bounds, 1 / 60)
   assert.equal(body.ground, ledge)
+})
+
+// Unit tests for adjustBoundsForMobile (outside property test context)
+// Note: These tests simulate mobile viewport by checking the math
+// In real browser, window.innerWidth < 900 would trigger mobile mode
+
+// Node's test runner has no `window`, so create a stub the tests can drive.
+// adjustBoundsForMobile reads window.innerWidth; without this stub it always
+// sees desktop and returns the bounds unchanged.
+const createdWindow = typeof global.window === 'undefined'
+if (createdWindow) global.window = { innerWidth: 1920 }
+function setViewportWidth(value) {
+  Object.defineProperty(global.window, 'innerWidth', { value, writable: true, configurable: true })
+}
+
+test('adjustBoundsForMobile returns original bounds on desktop (width >= 900)', () => {
+  const desktopBounds = { x: 0, y: 0, w: 1920, h: 1080 }
+  const result = adjustBoundsForMobile(desktopBounds, 1920)
+  
+  assert.deepEqual(result, desktopBounds)
+})
+
+test('adjustBoundsForMobile reduces bounds to 80% on mobile (width < 900)', () => {
+  const desktopBounds = { x: 0, y: 0, w: 1920, h: 1080 }
+  const result = adjustBoundsForMobile(desktopBounds, 800)
+  
+  // Expected: 80% of 1920 = 1536, 80% of 1080 = 864
+  // Centered: (1920 - 1536) / 2 = 192, (1080 - 864) / 2 = 108
+  assert.equal(result.w, 1536, 'width should be 80% of original')
+  assert.equal(result.h, 864, 'height should be 80% of original')
+  assert.equal(result.x, 192, 'x should be centered')
+  assert.equal(result.y, 108, 'y should be centered')
+})
+
+test('adjustBoundsForMobile maintains aspect ratio on mobile', () => {
+  const desktopBounds = { x: 0, y: 0, w: 1920, h: 1080 }
+  const result = adjustBoundsForMobile(desktopBounds, 375)
+  
+  // Both dimensions should be scaled by exactly 0.8
+  const expectedW = Math.floor(1920 * 0.8)
+  const expectedH = Math.floor(1080 * 0.8)
+  const expectedX = Math.floor((1920 - expectedW) / 2)
+  const expectedY = Math.floor((1080 - expectedH) / 2)
+  
+  assert.equal(result.w, expectedW)
+  assert.equal(result.h, expectedH)
+  assert.equal(result.x, expectedX)
+  assert.equal(result.y, expectedY)
+})
+
+test('adjustBoundsForMobile handles non-zero origin bounds on mobile', () => {
+  // Bounds that don't start at 0,0 (e.g., multi-monitor setup)
+  const desktopBounds = { x: 100, y: 50, w: 1820, h: 980 }
+  const result = adjustBoundsForMobile(desktopBounds, 768)
+  
+  const expectedW = Math.floor(1820 * 0.8)
+  const expectedH = Math.floor(980 * 0.8)
+  const expectedX = 100 + Math.floor((1820 - expectedW) / 2)
+  const expectedY = 50 + Math.floor((980 - expectedH) / 2)
+  
+  assert.equal(result.w, expectedW)
+  assert.equal(result.h, expectedH)
+  assert.equal(result.x, expectedX)
+  assert.equal(result.y, expectedY)
+})
+
+test('adjustBoundsForMobile with bounds at mobile threshold (900px width)', () => {
+  const boundsAtThreshold = { x: 0, y: 0, w: 900, h: 600 }
+  const result = adjustBoundsForMobile(boundsAtThreshold, 900)
+  
+  // At exactly 900px, should NOT trigger mobile mode (needs to be < 900)
+  assert.deepEqual(result, boundsAtThreshold)
+})
+
+test('adjustBoundsForMobile with bounds just below mobile threshold (899px width)', () => {
+  const boundsJustBelow = { x: 0, y: 0, w: 899, h: 599 }
+  const result = adjustBoundsForMobile(boundsJustBelow, 899)
+  
+  // Just below 900px should trigger mobile mode
+  const expectedW = Math.floor(899 * 0.8)
+  const expectedH = Math.floor(599 * 0.8)
+  
+  assert.equal(result.w, expectedW)
+  assert.equal(result.h, expectedH)
+  assert.notDeepEqual(result, boundsJustBelow)
 })
