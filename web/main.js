@@ -19,7 +19,7 @@ import { certify, sha256 } from './certificate.js'
 import { certificatePdf } from './certificate-pdf.js'
 import { applyEdits, cleanEdits, storeFrom } from './edits.js'
 import { createBoo as createPet } from './pet.js'
-import { isMobile, initOrientationDetection, perchAbovePopup } from './utils.js'
+import { isMobile, initOrientationDetection, perchAbovePopup, mobileChatTop } from './utils.js'
 
 const $ = id => document.getElementById(id)
 const pause = ms => new Promise(r => setTimeout(r, ms))
@@ -1775,33 +1775,16 @@ function placeChat() {
     box.style.height = `${h}px`
     box.style.transform = `translateX(-50%)`
     
-    // Check if popup is open
+    // Anchor the chat near the bottom, but keep it clear of an open popup (Req 4.2).
     const pop = $('pop')
-    if (!pop.hidden) {
-      const popRect = pop.getBoundingClientRect()
-      const frameRect = frame
-      const popBottom = popRect.bottom - frameRect.top
-      
-      // Calculate available space at bottom (avoiding popup)
-      const popupGap = 16 // minimum gap between popup bottom and chat top
-      const minChatTop = popBottom + popupGap
-      
-      // Chat should be at bottom of frame, but not overlap popup
-      const frameBottom = frameRect.height - 10 // leave 10px from bottom of frame
-      let chatTop = frameBottom - h
-      
-      // If popup is in the way, position chat above it
-      if (chatTop < minChatTop) {
-        // Position chat above the popup
-        chatTop = Math.max(50, minChatTop) // ensure minimum top margin from top of frame
-      }
-      
-      box.style.top = `${chatTop}px`
-      box.style.bottom = ``
-    } else {
-      // No popup, position at bottom
+    const popupBottom = pop.hidden ? null : pop.getBoundingClientRect().bottom - frame.top
+    const { top } = mobileChatTop({ frameHeight: frame.height, chatHeight: h, popupBottom })
+    if (top == null) {
       box.style.top = ``
       box.style.bottom = `10px`
+    } else {
+      box.style.top = `${top}px`
+      box.style.bottom = ``
     }
   } else {
     // Desktop: existing floating behavior near Boo

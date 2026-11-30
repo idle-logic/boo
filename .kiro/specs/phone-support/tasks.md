@@ -59,7 +59,7 @@ This implementation adds full mobile responsiveness to the Boo demo, targeting 3
     - Debounce resize event (16ms)
     - _Requirements: 3.4, 4.3_
 
-- [ ] 3. Update chat positioning for mobile
+- [x] 3. Update chat positioning for mobile
   - [x] 3.1 Add mobile chat positioning
     - Desktop: opens beside Boo
     - Mobile: opens below Boo (bottom-left)

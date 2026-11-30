@@ -737,6 +737,30 @@ await phoneScenario('phone-full', { viewport: { width: 390, height: 844 } }, asy
     const back = await read()
     check(Math.abs(back.center - back.w / 2) <= 5, 'popup did not recenter after rotating back: center ' + Math.round(back.center) + ' of ' + back.w)
   })
+
+  // Subtask 3.2 / Req 4.2: with the raise popup open and waiting, opening the chat on a phone
+  // must not block the popup. Boo's canvas layer floats over the popup and eats pointer events,
+  // so open the chat in-page (the demo treats el.click() on Boo the same as a tap). Then read
+  // the two live boxes and fail if the chat rectangle overlaps the popup rectangle at all.
+  await step('[phone-support 4.2]', 'the chat does not block the open popup on a 390px phone', async () => {
+    await page.waitForSelector('#raise:not([hidden])', { timeout: 15000 })
+    // Boo's button opens the chat on a real tap or on Enter, not on a bare DOM click, and at
+    // 390px his canvas layer eats pointer events, so focus him and press Enter to open the chat.
+    await page.waitForSelector('button.boo', { timeout: 15000 })
+    await page.focus('button.boo')
+    await page.press('button.boo', 'Enter')
+    await page.waitForSelector('#chat-pop:not([hidden])', { timeout: 10000 })
+    await page.waitForTimeout(1200) // the chat places itself over a few frames; let it settle.
+    const m = await page.evaluate(() => {
+      const box = el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
+      const overlaps = (a, b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom
+      const popup = box(document.querySelector('#raise'))
+      const chat = box(document.querySelector('#chat-pop'))
+      return { popup, chat, overlap: overlaps(chat, popup), chatOnScreen: chat.left >= -1 && chat.right <= innerWidth + 1 && chat.top >= -1 && chat.bottom <= innerHeight + 1 }
+    })
+    check(!m.overlap, 'the chat overlaps the popup: chat ' + JSON.stringify(m.chat) + ' popup ' + JSON.stringify(m.popup))
+    check(m.chatOnScreen, 'the chat is pushed off the 390px screen instead of staying clear: ' + JSON.stringify(m.chat))
+  })
 })
 
 // The séance and the afterlife only appear at the end of the full Slotly demo, so this

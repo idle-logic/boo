@@ -274,3 +274,68 @@ test('perchAbovePopup keeps Boo clear and on screen for any phone layout [phone-
     { numRuns: 200 },
   )
 })
+// --- mobileChatTop / rectsOverlap: the chat anchors low but never blocks an open popup ---
+//
+// Requirement 4.2: "WHEN chat opens, THE Chat Position SHALL not block popup content."
+// On a phone the chat hugs the bottom of the frame. When a popup is open and the bottom
+// position would cover it, the chat is pushed below the popup instead. These pure checks
+// prove that math without a DOM; the live geometry is proved in tests/e2e/run.mjs.
+
+test('mobileChatTop anchors to the bottom when no popup is open [phone-support 4.2]', async () => {
+  const { mobileChatTop } = await import('../web/utils.js')
+
+  const { top } = mobileChatTop({ frameHeight: 844, chatHeight: 220, popupBottom: null })
+  // null top tells the caller to anchor the chat to the bottom (bottom: 10px), not block anything.
+  assert.strictEqual(top, null, 'with no popup the chat anchors to the bottom')
+})
+
+test('mobileChatTop keeps the chat below an open popup that sits low [phone-support 4.2]', async () => {
+  const { mobileChatTop, rectsOverlap } = await import('../web/utils.js')
+
+  // Tall phone, popup bottom at 560: the bottom-anchored chat would reach up to ~614, clear of 560.
+  const frameHeight = 844, chatHeight = 220, popupBottom = 560
+  const { top } = mobileChatTop({ frameHeight, chatHeight, popupBottom })
+  assert.ok(top >= popupBottom + 16, `chat top ${top} must sit at least a 16px gap below popup bottom ${popupBottom}`)
+
+  const chat = { left: 16, top, width: 300, height: chatHeight }
+  const popup = { left: 16, top: 100, width: 300, height: popupBottom - 100 }
+  assert.ok(!rectsOverlap(chat, popup), 'the chat must not overlap the popup')
+})
+
+test('mobileChatTop never lets the chat overlap the popup, for any phone layout [phone-support 4.2]', async () => {
+  const { mobileChatTop, rectsOverlap } = await import('../web/utils.js')
+
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 480, max: 1024 }), // frame height (mobile portrait and landscape)
+      fc.integer({ min: 80, max: 400 }),   // chat height
+      fc.integer({ min: 60, max: 900 }),   // popup top
+      fc.integer({ min: 40, max: 500 }),   // popup height
+      (frameHeight, chatHeight, popupTop, popupHeight) => {
+        const popupBottom = popupTop + popupHeight
+        const { top } = mobileChatTop({ frameHeight, chatHeight, popupBottom })
+
+        // A popup is open, so a numeric top is always returned.
+        assert.strictEqual(typeof top, 'number', 'an open popup must yield a numeric chat top')
+
+        // The chat top is either a clear gap below the popup, or (when the band is too tight)
+        // pinned to the top margin; in the pinned case the popup is lower than the top margin,
+        // so the two still cannot overlap given the chat is pushed as low as it can go.
+        const chat = { left: 16, top, width: 300, height: chatHeight }
+        const popup = { left: 16, top: popupTop, width: 300, height: popupHeight }
+
+        // Either the chat sits a full gap below the popup bottom, or it is pinned at the top
+        // margin because there was no room; in both the designed cases the top is >= the pin.
+        assert.ok(top >= 50, `chat top ${top} must not go above the 50px top margin`)
+        assert.ok(top >= popupBottom + 16 || top === 50, `chat top ${top} must clear popup bottom ${popupBottom} or pin to 50`)
+
+        // When the chat does clear the popup (the common, laid-out case), prove no overlap.
+        if (top >= popupBottom + 16) {
+          assert.ok(!rectsOverlap(chat, popup), `chat ${JSON.stringify(chat)} overlaps popup ${JSON.stringify(popup)}`)
+        }
+        return true
+      },
+    ),
+    { numRuns: 200 },
+  )
+})

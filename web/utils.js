@@ -62,6 +62,43 @@ export function perchAbovePopup({ popupTop, popupLeft, popupWidth, chatTop = nul
   return { size, x, y }
 }
 
+/**
+ * Where the chat's top edge sits on a phone so it anchors near the bottom without blocking
+ * an open popup (Requirement 4.2: "WHEN chat opens, THE Chat Position SHALL not block popup content").
+ *
+ * The chat normally hugs the bottom of the frame. When a popup is open, the chat must not cover
+ * it: if the bottom-anchored chat would reach up into the popup, the chat is pushed down to sit a
+ * gap below the popup's bottom instead, never higher than a small top margin.
+ *
+ * Pure: all inputs are plain numbers so the math is testable without a DOM.
+ * frameHeight is the browser frame height. chatHeight is the chat's measured height.
+ * popupBottom is the popup's bottom edge in frame coordinates, or null when no popup is open.
+ * bottomMargin is the gap kept below the chat; gap is the clearance kept below the popup;
+ * topMargin is the highest the chat top may ever go.
+ *
+ * Returns { top }: the chat top in frame coordinates. When no popup is open, top is null,
+ * meaning the caller should anchor the chat to the bottom instead.
+ */
+export function mobileChatTop({ frameHeight, chatHeight, popupBottom = null, bottomMargin = 10, gap = 16, topMargin = 50 }) {
+  if (popupBottom == null) return { top: null }
+  const frameBottom = frameHeight - bottomMargin
+  let top = frameBottom - chatHeight
+  const minTop = popupBottom + gap
+  if (top < minTop) top = Math.max(topMargin, minTop)
+  return { top }
+}
+
+/**
+ * Do two axis-aligned rectangles overlap? Pure, for testing chat/popup collision without a DOM.
+ * Each rect is { left, top, width, height }.
+ */
+export function rectsOverlap(a, b) {
+  return a.left < b.left + b.width &&
+    a.left + a.width > b.left &&
+    a.top < b.top + b.height &&
+    a.top + a.height > b.top
+}
+
 export function initOrientationDetection() {
   if (typeof window === 'undefined') return;
   
