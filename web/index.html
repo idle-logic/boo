@@ -40,6 +40,31 @@
       @media (max-height: 440px) and (min-width: 421px) { .h-start .h-samples { grid-template-columns: repeat(4, 1fr); } }
           /* On a phone, the phase banner sits above Netlify's badge. */
       @media (max-width: 900px) { body.has-badge .caption { bottom: var(--badge-room, 18px); } }
+          /* The splash plays first on every screen: nothing of the app shows through it. */
+      body:has(.intro:not(.leaving)) .pop, body:has(.intro:not(.leaving)) .h-chapters, body:has(.intro:not(.leaving)) .caption, body:has(#intro-cover) .pop, body:has(#intro-cover) .h-chapters { visibility: hidden; }
+      /* Phones and small tablets, either way round: while the chat is open, the card sits above it. */
+      @media (max-width: 900px) { body:has(#chat-pop:not([hidden])) .pop { bottom: var(--chat-room, 52vh) !important; } }
+      /* Phones: popups are bottom sheets. The top of a card is always on screen, a tall card
+         scrolls inside itself, its button stays pinned, and Boo perches above it. */
+      @media (max-width: 600px) {
+        .pop { top: 118px !important; bottom: 76px !important; left: 0 !important; right: 0 !important; justify-content: flex-end !important; }
+        .pop > section { max-height: 100% !important; overflow-y: auto !important; overscroll-behavior: contain; }
+        .pop:has(> .h-start:not([hidden])) { bottom: 92px !important; }
+        /* On the start screen Boo plays in the strip below the card; his greeting would cover a button. */
+        body:has(#start-card:not([hidden])) .boo-bubble { display: none !important; }
+        .caption { bottom: 8px !important; left: 8px !important; right: 8px !important; padding: 8px 12px 9px !important; }
+        .caption b { font-size: 14px !important; }
+        .caption span { font-size: 12px !important; }
+        /* The step bar: only the current step keeps its name. */
+        .h-chapters { max-width: calc(100vw - 24px); }
+        .h-chapters li:not([data-state='now']) { font-size: 0 !important; gap: 0 !important; padding: 3px 4px !important; }
+        /* The chat: the text box and Start button never fall off screen; the reply scrolls. */
+        .chat-pop.mobile-chat, .chat-pop.mobile-bottom { top: auto !important; bottom: 8px !important; height: auto !important; max-height: 62vh !important; z-index: 1500; flex-direction: column; overflow: hidden !important; }
+        .chat-pop.mobile-chat:not([hidden]), .chat-pop.mobile-bottom:not([hidden]) { display: flex !important; }
+        .chat-pop.mobile-chat .h-chat, .chat-pop.mobile-bottom .h-chat { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+        .chat-pop.mobile-chat .h-chat-reply, .chat-pop.mobile-bottom .h-chat-reply { flex: 1 1 auto; min-height: 0; max-height: none !important; overflow-y: auto; }
+        .chat-pop .row, .chat-pop .chat-start, .chat-pop .chat-ask, .chat-pop .chat-chips { flex: none; }
+      }
     </style>
   </head>
   <body>

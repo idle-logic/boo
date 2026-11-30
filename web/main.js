@@ -1788,15 +1788,14 @@ function placeChat() {
     // Netlify's badge sits at the bottom of the live site: the chat stays above it.
     const badge = netlifyBadge()
     const above = badge ? Math.max(10, Math.round(frame.bottom - badge.top + 8)) : 10
-    if (top == null) {
-      box.style.top = ``
-      box.style.bottom = `${above}px`
-    } else {
-      box.style.top = `${top}px`
-      box.style.bottom = ``
-    }
+    // The chat always sits at the bottom; an open card moves up above it (see --chat-room).
+    void top
+    box.style.top = ``
+    box.style.bottom = `${above}px`
     // And Boo waits just above the chat, never on top of what you type.
     const c = box.getBoundingClientRect()
+    // On a phone the open card moves up above the chat, so the chat never covers it.
+    document.documentElement.style.setProperty('--chat-room', `${Math.round(innerHeight - c.top + 10)}px`)
     const spot = perchAbovePopup({ popupTop: c.top, popupLeft: c.left, popupWidth: c.width, viewportWidth: innerWidth })
     if (pet) {
       pet.setSize(spot.size)
@@ -1834,6 +1833,7 @@ function placeChat() {
 }
 function closeChat() {
   $('chat-pop').hidden = true
+  document.documentElement.style.removeProperty('--chat-room')
   cancelAnimationFrame(chatFollow)
   pet?.handle({ type: 'release' })
 }
