@@ -18,21 +18,22 @@ Boo first asks what matters most to you. Then five phases, each waiting for you 
 
 Then finish the story: **hold a séance** and ask the dying app why it hid allergies in names (Gemini plays it, from its own records), **lay it to rest**, and watch the **afterlife**: the old app's ghost stays in the new app for 30 days, and when anyone types an old habit (a ★ in a name, credit in a note, a product sold as a service) it rises from its grave and fixes it.
 
-**Raise your own.** On the start card, drop a CSV export from any software, a screenshot, or a photo of paper, or try a sample: a nail studio's handwritten client book, a sushi bar's chalkboard menu, a gym's 2008 member export. Boo works out what the rows are and where they belong (people become clients, a menu becomes products, a staff list becomes the team), finds what was hidden (★ and VIP marks, allergies, "SOLD OUT", prices with words, credit and prepaid packages in notes, crossed-out numbers on paper), moves it into the new app and proves it. The afterlife then catches that file's own habits.
+**Raise your own.** On the start card, drop a CSV or Excel export from any software, a screenshot, or a photo of paper, or try a sample: a nail studio's handwritten client book, a sushi bar's chalkboard menu, a gym's 2008 member export as CSV or Excel. Boo works out what the rows are and where they belong (people become clients, a menu becomes products, a staff list becomes the team), finds what was hidden (★ and VIP marks, allergies, "SOLD OUT", prices with words, credit and prepaid packages in notes, crossed-out numbers on paper), moves it into the new app and proves it. The afterlife then catches that file's own habits.
 
-**Send it anywhere.** At the end, "Send to another app" writes the clean records in any app's import format: Google Contacts, Shopify, Mailchimp, an online menu, or any other app by dropping its import template or an export from it. Boo matches their columns, puts anything without a column in their notes column, then reads the file back and checks every row, name and dollar before you download it.
+**Send it anywhere.** At the end, "Send to another app" writes the clean records in any app's import format: Google Contacts, Shopify, Mailchimp, Square, HubSpot, QuickBooks, an online menu, or any other app by dropping its import template or an export from it. Each preset cites that app's own import help page. Boo matches their columns, puts anything without a column in their notes column, then reads the file back and checks every row, name and dollar before you download it.
 
-**Proof.** Every switch ends with a certificate: what should have arrived against what did, record set by record set and dollar by dollar, sealed with SHA-256. Download it, and anyone can check it with `boo verify`, or replay it from the source file.
+**Proof.** Every switch ends with a certificate: what should have arrived against what did, record set by record set and dollar by dollar, sealed with SHA-256. Download it as JSON, which anyone can check with `boo verify` or replay from the source file, or as a one-page PDF to keep or send, built in the browser and matching the JSON exactly.
 
 Tap Boo at any moment to ask about the data ("who has the most visits?") or change anything ("Balayage costs $260 now", "add a client called…", "packages expire in 3 months"). Every change is checked against the data first, and Boo never claims a change it didn't make. When Boo isn't working it roams the page: throw it, double-tap it, or leave it alone and it naps in the corner.
 
 ## How Boo uses Kiro
 
-Kiro keeps the promise "lose nothing" while Boo is built. The full write-up, with every file and how to see it working, is in [docs/KIRO.md](docs/KIRO.md).
+Kiro keeps the promise "lose nothing" while Boo is built. The full write-up, answering each of Devpost's Kiro questions, is in [docs/KIRO.md](docs/KIRO.md).
 
-- **11 specs** in [`.kiro/specs/`](.kiro/specs): 132 WHEN/THEN acceptance criteria, 126 of them named by a test or a browser step (`node bin/boo.mjs coverage --list` shows the six left).
-- **10 steering files** in [`.kiro/steering/`](.kiro/steering): the product, proof, grounded AI, calm UI, Boo's voice, security, a public repo, testing and old habits.
+- **13 specs** in [`.kiro/specs/`](.kiro/specs), each with WHEN/THEN acceptance criteria. Every test and browser step names the criteria it proves, and `node bin/boo.mjs coverage --list` shows which are left.
+- **11 steering files** in [`.kiro/steering/`](.kiro/steering): the product, proof, grounded AI, calm UI, decide don't ask, Boo's voice, security, a public repo, testing and old habits.
 - **8 hooks** in [`.kiro/hooks/`](.kiro/hooks). Three block: a proof gate that refuses git commit or push when a certificate is STILL HAUNTED or changed, a stop check that sends the agent back to work, and a public repo check. Five act on save: run the tests, re-certify, trace new criteria to tests, keep specs in sync, check Boo's voice. The same gates run in `.githooks/pre-commit` and in CI.
+- **Property-based tests** over random screen sizes caught three real layout bugs the fixed phone checks had passed; the counterexamples and screenshots are in `docs/KIRO.md`.
 - **A custom agent**, [`boo-migrator`](.kiro/agents/boo-migrator.json), with **three skills** in [`.kiro/skills/`](.kiro/skills): workaround hunting, grounded AI, the migration workflow.
 - **An MCP server** ([`mcp/server.js`](mcp/server.js), 9 tools) and a **Power**, [`powers/boo-migrate`](powers/boo-migrate), so any Kiro user can raise their own exports and get a sealed certificate.
 
@@ -103,10 +104,10 @@ The responsive styles live at the end of `web/app.css` (`@media (max-width: 900p
 ## Checks
 
 ```bash
-npm test             # 74 unit and property tests (node:test + fast-check)
+npm test             # unit and property tests (node:test + fast-check)
 npm run gate         # the demo engine against its hidden truth, and the gym sample, both AT REST
-npm run coverage     # 126 of 132 acceptance criteria named by a check
-npm run serve        # then: npm run e2e  (46 browser steps in Edge: the demo, a paper book, a menu photo, a gym export, a 20-column export)
+npm run coverage     # acceptance criteria named by a check, and the ones left
+npm run serve        # then: npm run e2e  (browser steps in Edge: the demo, a paper book, a menu photo, a gym export as CSV and Excel, a 20-column export, phones, and properties over random screen sizes)
 ```
 
 Among them:
@@ -114,7 +115,7 @@ Among them:
 - The demo fits a phone. A 390x844 scenario in `tests/e2e/run.mjs` proves, on the running page, that nothing scrolls sideways, popups fit and centre, buttons stay in reach, and the chat opens beside Boo. Each step is tagged with the acceptance criterion it proves, like `[phone-support 1.1]`, so a regression throws.
 - Every workaround in the notes and names reads back to the real record, and the demo engine matches its hidden truth to the dollar.
 - Whatever Gemini answers, nothing ungrounded in the original text gets through.
-- A certificate with one changed byte fails its seal; a raise replays to the same certificate.
+- A certificate with one changed byte fails its seal; a raise replays to the same certificate; the PDF's verdict, counts and seal match the JSON.
 - An export with no column for credit fails its proof instead of losing it.
 - The real-software agent can never type into a password field or act on a look-alike address.
 
@@ -125,7 +126,7 @@ web/            the browser demo, built into site/
                 slotly.js (the old app), idle.js (the new app), survey.js (collect),
                 interpret.js (analyse), edits.js (checked changes from the chat),
                 habits.js (old habits in any data), raise.js (raise your own data),
-                destinations.js (into any app), certificate.js (sealed proof),
+                destinations.js (into any app), certificate.js (sealed proof), certificate-pdf.js (its PDF),
                 switch.js (migrate and verify), ghost.js, pet.js and intro.js (Boo), main.js (the page)
 bin/boo.mjs     the command line; src/boo/engine.mjs is its engine
 certificates/   sealed results the proof gate replays on every commit

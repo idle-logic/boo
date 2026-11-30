@@ -206,6 +206,27 @@ await scenario('demo', async (page, step) => {
     const cert = JSON.parse(readFileSync(await dl.path(), 'utf-8'))
     check(cert.verdict === 'AT REST' && cert.seal.length === 64, 'bad certificate')
   })
+  await step('[certificate-pdf 1.1] [certificate-pdf 1.3] [certificate-pdf 1.5] [certificate-pdf 5.5]', 'a PDF download sits in the seal line next to the JSON one', async () => {
+    // The PDF control is rendered inside the #seal line (1.1, 1.5) for the sealed demo
+    // certificate (1.3), and offered under reduced motion since it does not animate (5.5).
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    check(await page.$('#seal #cert-pdf'), 'no PDF control in the seal line')
+    check(await page.$('#seal #cert-save'), 'the JSON control left the seal line')
+    const order = await page.$eval('#seal', el => [...el.querySelectorAll('button')].map(b => b.id))
+    check(order.includes('cert-save') && order.includes('cert-pdf'), `seal line controls: ${order.join(', ')}`)
+    await page.emulateMedia({ reducedMotion: null })
+  })
+  await step('[certificate-pdf 1.2] [certificate-pdf 5.4]', 'clicking PDF downloads a PDF file; the JSON control still works', async () => {
+    // Activating the control downloads a real PDF (1.2): first bytes are the PDF signature.
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('#cert-pdf')])
+    check(/\.pdf$/.test(pdf.suggestedFilename()), `PDF download named ${pdf.suggestedFilename()}`)
+    const head = readFileSync(await pdf.path()).subarray(0, 5).toString('latin1')
+    check(head === '%PDF-', `PDF file does not start with %PDF-: ${head}`)
+    // The JSON download is untouched and still produces the certificate (5.4).
+    const [json] = await Promise.all([page.waitForEvent('download'), page.click('#cert-save')])
+    const again = JSON.parse(readFileSync(await json.path(), 'utf-8'))
+    check(again.seal.length === 64, 'JSON download stopped working after the PDF was offered')
+  })
   await step('[collect-old-app 3.4]', 'the change asked for before reading reached Idle', async () => {
     check(/rachel\.yeo@newmail\.com/.test(await text(page, '#pane-idle .idle-view.on')), 'held change missing')
   })
@@ -291,6 +312,15 @@ async function raiseSample(page, step, { sample, target, minChecks }) {
     const m = /(\d+)\/(\d+) checks match/.exec(t)
     check(m && m[1] === m[2] && Number(m[2]) >= minChecks, t)
     await waitText(page, '#seal', /AT REST/, 15000)
+  })
+  await step('[certificate-pdf 1.4]', 'a raised-file certificate offers the PDF on the same terms', async () => {
+    // A certificate produced by a raised file, not the Slotly demo, offers the PDF control
+    // in its seal line next to the JSON one, and clicking it downloads a real PDF.
+    check(await page.$('#seal #cert-pdf'), 'no PDF control for a raised-file certificate')
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('#cert-pdf')])
+    check(/\.pdf$/.test(pdf.suggestedFilename()), `PDF download named ${pdf.suggestedFilename()}`)
+    const head = readFileSync(await pdf.path()).subarray(0, 5).toString('latin1')
+    check(head === '%PDF-', `PDF file does not start with %PDF-: ${head}`)
   })
 }
 

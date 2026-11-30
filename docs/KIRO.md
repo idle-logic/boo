@@ -6,15 +6,15 @@ Everything is in [`.kiro/`](../.kiro) and [`powers/`](../powers).
 
 | | Count | Where |
 | --- | --- | --- |
-| Specs (requirements, design, tasks) | 12 specs, 154 acceptance criteria, 101 tasks done, 2 open | `.kiro/specs/` |
-| Acceptance criteria traced to a check | 146 of 154 (95%) | `node bin/boo.mjs coverage --list` |
+| Specs (requirements, design, tasks) | 13 specs, 191 acceptance criteria, 120 tasks done, 2 open | `.kiro/specs/` |
+| Acceptance criteria traced to a check | 191 of 191 (100%) | `node bin/boo.mjs coverage --list` |
 | Steering | 11 files (8 always, 3 by file) | `.kiro/steering/` |
 | Hooks | 8 (3 blocking command hooks, 5 agent hooks) | `.kiro/hooks/` |
 | Custom agent | `boo-migrator` | `.kiro/agents/boo-migrator.json` |
 | Skills | 3 | `.kiro/skills/` |
 | MCP server | 9 tools, 6 of them the migration engine | `mcp/server.js`, `.kiro/settings/mcp.json` |
 | Power | `boo-migrate` | `powers/boo-migrate/` |
-| Checks | 89 unit tests (32 of them property-based), 64 browser steps in 9 scenarios, 2 sealed certificates | `tests/`, `tests/e2e/`, `certificates/` |
+| Checks | 110 unit tests (23 of them property-based), 62 browser steps in 10 scenarios plus 3 browser properties over random screen sizes, 2 sealed certificates | `tests/`, `tests/e2e/`, `certificates/` |
 
 ## Kiro IDE
 
@@ -33,8 +33,9 @@ One spec per feature, each with user stories, WHEN/THEN acceptance criteria, a d
 | `boo-guide` | Boo the ghost: roaming, perching beside popups, the Netlify badge |
 | `seance-and-afterlife` | Talk to the dead app; bury it; its ghost catches old habits in the new app |
 | `raise-anything` | Any CSV, Excel file, screenshot or photo of paper, landing as what it really is |
-| `export-anywhere` | Into any other app's import format, proved by reading the file back |
+| `export-anywhere` | Into any other app's import format, proved by reading the file back; every preset cites that app's own import help page |
 | `proof-certificate` | SHA-256 sealed certificates, replayable from their source |
+| `certificate-pdf` | A one-page PDF beside every sealed certificate, built in the browser, matching the JSON exactly |
 | `boo-cli` | `boo raise`, `verify`, `certify`, `gate`, `coverage`, `hook` |
 | `kiro-gates` | The hooks, git and CI gates, agent, skills, Power and MCP tools |
 | `phone-support` | Boo on a 390px phone: one popup at a time, buttons in reach, rotation, reduced motion |
@@ -89,7 +90,19 @@ The same gates run outside Kiro: `.githooks/pre-commit` (public repo check, test
 
 ## Property-based testing
 
-32 properties written with fast-check run with the unit tests. They test what no list of examples covers:
+**What it caught.** The `phone-support` design states correctness properties. Kiro turned three of them into browser properties: fast-check picks random screen sizes from 320 to 1024 wide in both orientations, and each one drives the real page in Edge. All three found real bugs that the fixed 390x844 browser steps had passed:
+
+| Property | Counterexample | The bug | Screenshot |
+| --- | --- | --- | --- |
+| No sideways scroll | 322x323 | The page scrolled 8px sideways: the browser frame was 100% wide plus two 8px margins. The fixed 390px step missed it because its own assertion encoded the bug. | `tests/e2e/shots/prop1-horizontal-scroll-BUG.png` |
+| Every action reachable | 523x718 | The Excel sample button was 34px tall, under the 44px touch target, on every phone width from 391 to 900. | `tests/e2e/shots/prop2-touch-target-BUG.png` |
+| Popups fit the screen | 573x572 | The start card hung 4px off the left edge, from a desktop-only centring nudge never reset for phones. | `tests/e2e/shots/prop3-popup-spill-BUG.png` |
+
+Each counterexample, cause and fix is written into `.kiro/specs/phone-support/design.md` under the property it broke. The properties now run with the browser steps, so these bugs can't come back.
+
+The `certificate-pdf` spec uses properties the same way: for any certificate, the PDF's verdict, ticks, counts and seal match the JSON.
+
+**Unit properties.** 23 more properties run with the unit tests. They test what no list of examples covers:
 
 - CSV parsing keeps every row and cell, whatever the quoting, and a raised CSV round-trips with every named row coming out.
 - Names lose stray marks, never the person.
@@ -97,8 +110,6 @@ The same gates run outside Kiro: `.githooks/pre-commit` (public repo check, test
 - Nothing that needs a yes ever happens after a no.
 - A look-alike address never passes as an allowed one.
 - Boo never leaves the screen, whatever happens, and never stands on a ledge hidden behind a window.
-
-The `phone-support` design states its own correctness properties (no sideways scroll, every button reachable, popups inside the screen) for the browser checks to prove.
 
 ## Custom agent, skills and Power
 
@@ -124,9 +135,9 @@ The `phone-support` design states its own correctness properties (no sideways sc
 
 ```bash
 npm install                      # also turns on the git pre-commit gate
-npm test                         # 89 tests
+npm test                         # 110 tests
 node bin/boo.mjs gate            # both certificates AT REST
-node bin/boo.mjs coverage --list # 146 of 154 criteria, and the ones left
+node bin/boo.mjs coverage --list # criteria named by a check, and the ones left
 echo '{"tool_input":{"command":"git commit -m x"}}' | node bin/boo.mjs hook gate   # what Kiro's hook runs
 node bin/boo.mjs raise web/samples/fittrack-members.csv --out build/gym
 node bin/boo.mjs verify build/gym/certificate.json web/samples/fittrack-members.csv

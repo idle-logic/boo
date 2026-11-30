@@ -20,9 +20,20 @@ const MONEY_GROUPS = [
 // certificate figures, so they live in x/y of the draw items and never in content.numbers.
 const PAGE = { width: 612, height: 792 }
 const MARGIN = 56 // left edge and bottom reach for text
-const TOP = PAGE.height - MARGIN // first baseline from the top
-const SIZE = { title: 20, heading: 13, body: 11, mono: 10 }
-const LINE = { title: 30, heading: 22, body: 16, mono: 14, gap: 10 } // baseline-to-baseline step per kind
+const TOP = PAGE.height - 150 // first text baseline, below the tombstone and title band
+const SIZE = { title: 26, verdict: 30, heading: 13, body: 11, mono: 10 }
+const LINE = { title: 30, verdict: 44, heading: 22, body: 16, mono: 14, gap: 10 } // baseline-to-baseline step per kind
+
+// Boo's palette, as PDF RGB in the 0..1 range (from web/app.css). Purple for the title,
+// headings and the tombstone; a deeper purple ink for the verdict; a soft lilac wash
+// behind the seal box. These are presentation only and place no number on the page.
+const PURPLE = [0x7c / 255, 0x5c / 255, 0xff / 255] // #7c5cff, Boo's accent
+const DEEP = [0x5b / 255, 0x3f / 255, 0xe0 / 255] // #5b3fe0, deeper purple
+const INK = [0x1d / 255, 0x18 / 255, 0x40 / 255] // #1d1840, dark heading ink
+const BODY_INK = [0x29 / 255, 0x2f / 255, 0x45 / 255] // readable body grey
+const LILAC = [0xec / 255, 0xe7 / 255, 0xff / 255] // #ece7ff, soft wash
+const GREEN = [0x1f / 255, 0x8a / 255, 0x4c / 255] // AT REST verdict
+const RED = [0xc2 / 255, 0x45 / 255, 0x2c / 255] // STILL HAUNTED verdict
 
 // The full 64-hex seal wraps across fixed-width Courier lines so every character is kept;
 // it is never shortened with an ellipsis. 32 characters per line fits inside the margins.
@@ -54,7 +65,7 @@ export function pdfContent(certificate) {
   }
 
   const content = {
-    title: 'Boo certificate',
+    title: 'Certificate of Rest',
     subject: certificate.subject,
     verdict: certificate.verdict,
     summary: `${certificate.passed} of ${certificate.checks} checks passed`,
@@ -94,42 +105,46 @@ function layout(content) {
   let y = TOP
   // Font per item: Courier (monospace) for the seal and the verify command so every
   // character is distinct and copyable; Helvetica for everything else. The writer maps
-  // these names to the base-14 fonts declared on the page.
-  const put = (text, size, font = 'Helvetica') => {
-    items.push({ x: MARGIN, y, size, text, font })
+  // these names to the base-14 fonts declared on the page. color is Boo's palette applied
+  // to the text, purely presentation; it never changes the text itself.
+  const put = (text, size, { font = 'Helvetica', color = BODY_INK } = {}) => {
+    const item = { x: MARGIN, y, size, text, font, color }
+    items.push(item)
+    return item
   }
   const step = n => {
     y -= n
   }
 
-  // Title and subject.
-  put(content.title, SIZE.title)
-  step(LINE.title)
-  put(content.subject, SIZE.body)
+  // The title sits in the header band drawn by decorations above TOP; here we lay out the
+  // body. Subject under the title band.
+  put(content.subject, SIZE.body, { color: BODY_INK })
   step(LINE.body + LINE.gap)
 
-  // Verdict and the pass summary. The summary's two figures are certificate fields.
-  put(content.verdict, SIZE.heading)
-  step(LINE.heading)
-  put(content.summary, SIZE.body)
+  // Verdict, large and in its own colour (green at rest, red still haunted), with the pass
+  // summary beneath. The summary's two figures are certificate fields.
+  const verdictColor = content.verdict === 'AT REST' ? GREEN : RED
+  const verdictItem = put(content.verdict, SIZE.verdict, { color: verdictColor })
+  step(LINE.verdict)
+  put(content.summary, SIZE.body, { color: BODY_INK })
   numbers.push(content.passed, content.checkCount)
   step(LINE.body + LINE.gap)
 
   // Checks: one line each, the mark word kept as plain ASCII (PASS or FAIL).
-  put('Checks', SIZE.heading)
+  put('Checks', SIZE.heading, { color: INK })
   step(LINE.heading)
   for (const c of content.checks) {
-    put(`${c.mark}  ${c.name} - ${c.detail}`, SIZE.body)
+    put(`${c.mark}  ${c.name} - ${c.detail}`, SIZE.body, { color: BODY_INK })
     step(LINE.body)
   }
   step(LINE.gap)
 
   // Record counts: expected and arrived come straight from each set.
   if (content.sets.length) {
-    put('Records', SIZE.heading)
+    put('Records', SIZE.heading, { color: INK })
     step(LINE.heading)
     for (const s of content.sets) {
-      put(`${s.name}: ${s.expected} expected, ${s.arrived} arrived`, SIZE.body)
+      put(`${s.name}: ${s.expected} expected, ${s.arrived} arrived`, SIZE.body, { color: BODY_INK })
       numbers.push(s.expected, s.arrived)
       step(LINE.body)
     }
@@ -138,10 +153,10 @@ function layout(content) {
 
   // Money totals: only groups the certificate holds, dollars verbatim.
   if (content.money.length) {
-    put('Money', SIZE.heading)
+    put('Money', SIZE.heading, { color: INK })
     step(LINE.heading)
     for (const m of content.money) {
-      put(`${m.group}: $${m.expected} expected, $${m.arrived} arrived`, SIZE.body)
+      put(`${m.group}: $${m.expected} expected, $${m.arrived} arrived`, SIZE.body, { color: BODY_INK })
       numbers.push(m.expected, m.arrived)
       step(LINE.body)
     }
@@ -149,23 +164,100 @@ function layout(content) {
   }
 
   // Seal: the full 64-hex string wrapped across fixed-width Courier lines, every character
-  // preserved. The chunk texts joined in order equal certificate.seal exactly.
-  put('Seal (SHA-256)', SIZE.heading)
+  // preserved. The chunk texts joined in order equal certificate.seal exactly. The seal
+  // lines sit inside a boxed, washed panel drawn by decorations.
+  put('Seal (SHA-256)', SIZE.heading, { color: INK })
   step(LINE.heading)
+  const sealTop = y + LINE.mono - 4 // top edge of the seal box, just above the first chunk
   for (const chunk of chunkSeal(content.seal)) {
-    put(chunk, SIZE.mono, 'Courier')
+    put(chunk, SIZE.mono, { font: 'Courier', color: DEEP })
     step(LINE.mono)
   }
+  const sealBottom = y + LINE.mono - 8 // bottom edge of the seal box, below the last chunk
   step(LINE.gap)
 
   // Verify command, in monospace so a reader can copy it exactly.
-  put('Verify this certificate yourself', SIZE.heading)
+  put('Verify this certificate yourself', SIZE.heading, { color: INK })
   step(LINE.heading)
-  put(content.verify, SIZE.mono, 'Courier')
+  put(content.verify, SIZE.mono, { font: 'Courier', color: BODY_INK })
 
   content.lines = items.map(it => it.text)
   content.numbers = numbers
+  content.decorations = decorate(content, { sealTop, sealBottom, verdictItem })
+  content.items = items
   return items
+}
+
+/**
+ * Build the vector decorations behind the text: the header band with a tombstone and the
+ * "Certificate of Rest" title, a rule under the header, and a washed, outlined box around
+ * the seal. These are shapes and the title text only; they carry no certificate number, so
+ * the no-invented-numbers property is untouched. Returns a flat list the writer draws
+ * before the body text, so text always sits on top.
+ *
+ * @param {object} content
+ * @param {{sealTop:number, sealBottom:number, verdictItem:object}} marks - y positions from layout
+ * @returns {object[]} decoration ops: { kind: 'rect'|'line'|'path'|'text', ... }
+ */
+function decorate(content, { sealTop, sealBottom }) {
+  const d = []
+  const left = MARGIN
+  const right = PAGE.width - MARGIN
+  const bandTop = PAGE.height - 48 // top of the header, below the top margin
+
+  // Tombstone, drawn in Boo's purple with path operators: a rounded headstone with a small
+  // ground line, sitting at the left of the header band. A certificate of rest, gently.
+  const tx = left + 2 // tombstone left
+  const tw = 46 // tombstone width
+  const tTop = bandTop // top of the rounded arch
+  const tBottom = bandTop - 74 // base of the stone
+  const r = tw / 2
+  // Stone body: up the left side, arch over the top, down the right side, across the base.
+  d.push({
+    kind: 'path',
+    fill: PURPLE,
+    ops: [
+      ['m', tx, tBottom],
+      ['l', tx, tTop - r],
+      // left-to-right arch over the top as two bezier curves approximating a semicircle
+      ['c', tx, tTop - r + r * 0.55, tx + r - r * 0.55, tTop, tx + r, tTop],
+      ['c', tx + r + r * 0.55, tTop, tx + tw, tTop - r + r * 0.55, tx + tw, tTop - r],
+      ['l', tx + tw, tBottom],
+      ['h'],
+    ],
+  })
+  // A pale "RIP" style cross cut into the stone, drawn as two thin lilac bars.
+  const cx = tx + tw / 2
+  const cyTop = tTop - 14
+  d.push({ kind: 'line', stroke: LILAC, width: 3.5, x1: cx, y1: cyTop, x2: cx, y2: cyTop - 26 })
+  d.push({ kind: 'line', stroke: LILAC, width: 3.5, x1: cx - 9, y1: cyTop - 9, x2: cx + 9, y2: cyTop - 9 })
+  // A little ground mound under the stone.
+  d.push({ kind: 'line', stroke: PURPLE, width: 2, x1: tx - 10, y1: tBottom, x2: tx + tw + 10, y2: tBottom })
+
+  // Title and eyebrow to the right of the tombstone.
+  const titleX = tx + tw + 22
+  d.push({ kind: 'text', text: 'BOO', x: titleX, y: bandTop - 14, size: 11, font: 'Helvetica', color: PURPLE })
+  d.push({ kind: 'text', text: 'Certificate of Rest', x: titleX, y: bandTop - 46, size: SIZE.title, font: 'Helvetica', color: INK })
+
+  // A purple rule under the header band.
+  d.push({ kind: 'line', stroke: PURPLE, width: 1.5, x1: left, y1: bandTop - 70, x2: right, y2: bandTop - 70 })
+
+  // The seal box: a soft lilac wash with a purple outline around the wrapped seal lines, so
+  // the proof's fingerprint reads as a sealed stamp.
+  const boxTop = sealTop + 4
+  const boxBottom = sealBottom - 2
+  d.push({
+    kind: 'rect',
+    fill: LILAC,
+    stroke: PURPLE,
+    width: 1,
+    x: left - 8,
+    y: boxBottom,
+    w: right - left + 16,
+    h: boxTop - boxBottom,
+  })
+
+  return d
 }
 
 /** Split the seal into fixed-width chunks, preserving every character in order. */
@@ -219,14 +311,41 @@ function winAnsi(text) {
  * @param {{x:number,y:number,size:number,text:string,font?:string}[]} items - draw items
  * @returns {Uint8Array} the one-page PDF bytes
  */
-function writePdf(items) {
-  // Build the content stream: one BT/ET text block drawing each item at its absolute
-  // position. Td takes absolute coordinates here because each block begins at the origin.
+function writePdf(items, decorations = []) {
   let stream = ''
+
+  // Decorations first, so body text always sits on top of the shapes. Each op is a vector
+  // shape (rectangle, line, filled path) or a piece of decoration text (the title and
+  // eyebrow). Colours are Boo's palette; nothing here places a certificate number.
+  for (const d of decorations) {
+    if (d.kind === 'rect') {
+      if (d.fill) stream += `${rgb(d.fill)} rg\n`
+      if (d.stroke) stream += `${rgb(d.stroke)} RG\n${d.width ?? 1} w\n`
+      const paint = d.fill && d.stroke ? 'B' : d.fill ? 'f' : 'S'
+      stream += `${num(d.x)} ${num(d.y)} ${num(d.w)} ${num(d.h)} re ${paint}\n`
+    } else if (d.kind === 'line') {
+      stream += `${rgb(d.stroke)} RG\n${d.width ?? 1} w\n${num(d.x1)} ${num(d.y1)} m ${num(d.x2)} ${num(d.y2)} l S\n`
+    } else if (d.kind === 'path') {
+      if (d.fill) stream += `${rgb(d.fill)} rg\n`
+      if (d.stroke) stream += `${rgb(d.stroke)} RG\n${d.width ?? 1} w\n`
+      for (const op of d.ops) {
+        const [cmd, ...xy] = op
+        stream += xy.length ? `${xy.map(num).join(' ')} ${cmd}\n` : `${cmd}\n`
+      }
+      stream += `${d.fill && d.stroke ? 'B' : d.fill ? 'f' : 'S'}\n`
+    } else if (d.kind === 'text') {
+      const res = FONT_RES[d.font] ?? FONT_RES.Helvetica
+      const text = escapePdfText(winAnsi(d.text))
+      stream += `BT ${rgb(d.color ?? INK)} rg /${res} ${d.size} Tf ${num(d.x)} ${num(d.y)} Td (${text}) Tj ET\n`
+    }
+  }
+
+  // Body text: one BT/ET block per item at its absolute position, in its own colour. Td
+  // takes absolute coordinates here because each block begins at the origin.
   for (const it of items) {
     const res = FONT_RES[it.font] ?? FONT_RES.Helvetica
     const text = escapePdfText(winAnsi(it.text))
-    stream += `BT /${res} ${it.size} Tf ${it.x} ${it.y} Td (${text}) Tj ET\n`
+    stream += `BT ${rgb(it.color ?? BODY_INK)} rg /${res} ${it.size} Tf ${it.x} ${it.y} Td (${text}) Tj ET\n`
   }
 
   // The five objects. The page's Resources declares both base-14 fonts: F1 points to the
@@ -266,6 +385,16 @@ function writePdf(items) {
   return toBytes(body + xref + trailer)
 }
 
+/** A PDF colour operand from a [r,g,b] triple in 0..1, trimmed to three decimals. */
+function rgb([r, g, b]) {
+  return `${num(r)} ${num(g)} ${num(b)}`
+}
+
+/** A compact PDF number: integers stay whole, others keep three decimals, no trailing junk. */
+function num(n) {
+  return Number.isInteger(n) ? String(n) : Number(n.toFixed(3)).toString()
+}
+
 /** Byte length of a string once UTF-8 encoded, so stream /Length and xref offsets agree. */
 function byteLength(str) {
   return new TextEncoder().encode(str).length
@@ -287,5 +416,6 @@ function toBytes(str) {
  * @returns {Uint8Array} the one-page PDF bytes, beginning with %PDF-
  */
 export function certificatePdf(certificate) {
-  return writePdf(layout(pdfContent(certificate)))
+  const content = pdfContent(certificate)
+  return writePdf(content.items, content.decorations)
 }

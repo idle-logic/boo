@@ -161,13 +161,26 @@ function sealFromLines(lines) {
 
 // Feature: certificate-pdf, Property 2: Seal fidelity
 // Validates: Requirements 6.2, 4.1, 4.4
-test('the seal reconstructed from the PDF content lines equals certificate.seal, every character kept [certificate-pdf 6.2]', async () => {
+//
+// The seal on the page is the full SHA-256 string from certificate.seal (4.1), wrapped
+// across lines so no character is dropped or truncated (4.4), and equal to the source
+// character for character (6.2). Tag 7.4 merges here: requirement 7.4 asks only that a
+// test tagged [certificate-pdf 6.2] exists proving seal fidelity, which this test is.
+test('the seal reconstructed from the PDF content lines equals certificate.seal, every character kept [certificate-pdf 6.2] [certificate-pdf 4.1] [certificate-pdf 4.4] [certificate-pdf 7.4]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
       const content = pdfContent(certificate)
+      // The structured seal field is the full source seal, unshortened (4.1).
+      assert.equal(content.seal, certificate.seal)
+      assert.equal(content.seal.length, certificate.seal.length)
+      // No seal line is an ellipsis or a shortened form (4.4): every seal line is pure hex.
+      const headingAt = content.lines.findIndex(l => /^Seal \(SHA-256\)$/.test(l))
+      for (let i = headingAt + 1; i < content.lines.length && /^[0-9a-f]+$/.test(content.lines[i]); i++) {
+        assert.ok(!content.lines[i].includes('...'), 'no seal line is truncated with an ellipsis')
+      }
       const rebuilt = sealFromLines(content.lines)
-      // Full length preserved: no character added, removed, or altered.
+      // Full length preserved: no character added, removed, or altered (6.2, 4.4).
       assert.equal(rebuilt.length, certificate.seal.length)
       assert.equal(rebuilt, certificate.seal)
     }),
@@ -183,8 +196,10 @@ test('the seal reconstructed from the PDF content lines equals certificate.seal,
 // Every number drawn on the page comes from the certificate itself. We build the set of
 // numbers the certificate actually holds (its pass/checks totals, each set's count and
 // arrived, each present money group's expected and arrived) and assert every value in
-// content.numbers is a member. No figure is introduced that the certificate does not have.
-test('every number in the PDF content appears among the certificate own numeric fields', async () => {
+// content.numbers is a member. No figure is introduced that the certificate does not have
+// (6.6), the figures are derived solely from the certificate passed in (6.1), and each is
+// the exact value with no rounding or recomputation (3.4).
+test('every number in the PDF content appears among the certificate own numeric fields [certificate-pdf 6.6] [certificate-pdf 6.1]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
@@ -245,9 +260,28 @@ const representativeSpec = {
   },
 }
 
-test('certificatePdf returns non-empty PDF bytes with Catalog, Page, Font, and Contents markers', async () => {
+// The writer builds the whole PDF in memory with no network of any kind: no fetch, so no
+// new server route and no existing route is called (5.2), and no paid or third-party hosted
+// service is reached (5.3). We replace global fetch with a spy that throws if touched, build
+// the bytes, and confirm fetch was never called (5.1). The returned bytes are a complete,
+// self-contained one-page PDF, so nothing is fetched or embedded.
+test('certificatePdf builds the PDF with no network call and returns a self-contained one-page PDF [certificate-pdf 5.1] [certificate-pdf 5.2] [certificate-pdf 5.3]', async () => {
   const certificate = await certify(representativeSpec)
-  const bytes = certificatePdf(certificate)
+
+  let fetchCalls = 0
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (...args) => {
+    fetchCalls++
+    throw new Error(`certificatePdf must not call fetch (called with ${JSON.stringify(args[0])})`)
+  }
+  let bytes
+  try {
+    bytes = certificatePdf(certificate)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  // No network request was issued to build the PDF (5.1, 5.2, 5.3).
+  assert.equal(fetchCalls, 0, 'the PDF is built with no network request')
 
   // A non-empty Uint8Array whose first bytes decode to the PDF signature.
   assert.ok(bytes instanceof Uint8Array, 'the writer returns a Uint8Array')
@@ -260,6 +294,10 @@ test('certificatePdf returns non-empty PDF bytes with Catalog, Page, Font, and C
   assert.ok(pdf.includes('/Type /Page'), 'the Page object is present')
   assert.ok(pdf.includes('/BaseFont'), 'a Font with a base font is present')
   assert.ok(pdf.includes('Tj'), 'the Contents text stream draws with Tj')
+  // The fonts are base-14 built-ins, embedded nothing: no font file is bundled or fetched.
+  assert.ok(pdf.includes('/BaseFont /Helvetica'), 'the body font is the base-14 Helvetica')
+  assert.ok(pdf.includes('/BaseFont /Courier'), 'the mono font is the base-14 Courier')
+  assert.ok(!pdf.includes('/FontFile'), 'no font program is embedded')
 })
 
 test('a subject containing ( ) and \\ is escaped in the PDF content stream', async () => {
@@ -288,8 +326,10 @@ test('a subject containing ( ) and \\ is escaped in the PDF content stream', asy
 //
 // The verdict placed in the PDF content is the certificate's own verdict, character for
 // character, and is always one of the two sealed verdict strings. Driven over the real
-// certify() mix so both AT REST and STILL HAUNTED verdicts occur.
-test('the PDF content verdict equals certificate.verdict and is one of the two verdicts [certificate-pdf 6.3]', async () => {
+// certify() mix so both AT REST and STILL HAUNTED verdicts occur. This is both the verdict
+// display (2.1) and the verdict fidelity property (6.3); tag 7.1 merges here, since it asks
+// only that a test tagged [certificate-pdf 6.3] proving verdict fidelity exists.
+test('the PDF content verdict equals certificate.verdict and is one of the two verdicts [certificate-pdf 6.3] [certificate-pdf 2.1] [certificate-pdf 7.1]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
@@ -313,15 +353,22 @@ test('the PDF content verdict equals certificate.verdict and is one of the two v
 // content.sets we look up the matching certificate.sets entry by name and assert the
 // drawn expected equals its count and the drawn arrived equals its arrived, copied with
 // no rounding or recomputation. Driven over the real certify() mix so the counts are
-// genuine across both AT REST and STILL HAUNTED certificates.
-test('each PDF content set expected/arrived equals that set count/arrived [certificate-pdf 6.4]', async () => {
+// genuine across both AT REST and STILL HAUNTED certificates. This proves every named set
+// shows its name, expected and arrived (3.1), copies the exact numeric value with no
+// rounding (3.4), and matches the certificate (6.4). Tag 7.2 merges here, since it asks
+// only that a test tagged [certificate-pdf 6.4] proving count fidelity exists.
+test('each PDF content set expected/arrived equals that set count/arrived [certificate-pdf 6.4] [certificate-pdf 3.1] [certificate-pdf 3.4] [certificate-pdf 7.2]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
       const content = pdfContent(certificate)
+      // Every named set on the certificate is shown as exactly one row (3.1).
+      assert.equal(content.sets.length, Object.keys(certificate.sets ?? {}).length)
       for (const row of content.sets) {
         const source = certificate.sets[row.name]
         assert.ok(source, `set ${JSON.stringify(row.name)} exists on the certificate`)
+        // The set is named and its expected/arrived are the exact source values (3.1, 3.4).
+        assert.ok(typeof row.name === 'string' && row.name.length > 0, 'the set row carries its name')
         assert.equal(row.expected, source.count)
         assert.equal(row.arrived, source.arrived)
       }
@@ -348,7 +395,11 @@ test('each PDF content set expected/arrived equals that set count/arrived [certi
 // exercises the genuinely absent-prepaid case.
 const MONEY_LABEL = { prepaid: 'prepaid', credit: 'store credit' }
 
-test('each present money group dollars match the certificate and an absent group yields no row [certificate-pdf 6.5]', async () => {
+// This proves prepaid dollars are shown from money.prepaid (3.2), store credit dollars from
+// money.credit (3.3), an absent group is omitted with no zero or placeholder (3.5), and the
+// present dollars match the certificate (6.5). Tag 7.3 merges here, since it asks only that
+// a test tagged [certificate-pdf 6.5] proving money fidelity exists.
+test('each present money group dollars match the certificate and an absent group yields no row [certificate-pdf 6.5] [certificate-pdf 3.2] [certificate-pdf 3.3] [certificate-pdf 3.4] [certificate-pdf 3.5] [certificate-pdf 7.3]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
@@ -422,28 +473,39 @@ test('a certificate without packages yields no prepaid money row [certificate-pd
 // number of FAIL rows equals certificate.checks - certificate.passed, and each row's mark is
 // PASS when its pass boolean is true and FAIL when false. A mark is always exactly one of the
 // two strings, so no check can carry both. Driven over the real certify() mix so both AT REST
-// (all pass) and STILL HAUNTED (some fail) certificates occur.
-test('PDF content PASS/FAIL marks agree with certificate.passed and each check pass boolean', async () => {
+// (all pass) and STILL HAUNTED (some fail) certificates occur. This proves each check is one
+// line carrying its name, detail and mark (2.3), a PASS for every true and a FAIL for every
+// false with no check both (2.4), and the PASS tally equal to certificate.passed (2.5).
+test('PDF content PASS/FAIL marks agree with certificate.passed and each check pass boolean [certificate-pdf 2.3] [certificate-pdf 2.4] [certificate-pdf 2.5]', async () => {
   await fc.assert(
     fc.asyncProperty(certificateArb, async spec => {
       const certificate = await certify(spec)
       const content = pdfContent(certificate)
 
-      // Every check on the certificate is represented as exactly one drawn row.
+      // Every check on the certificate is represented as exactly one drawn row, in order.
       assert.equal(content.checks.length, certificate.checks)
 
       let passCount = 0
       let failCount = 0
-      for (const row of content.checks) {
-        // The mark is exactly one of PASS or FAIL, never both, never neither.
+      for (let i = 0; i < content.checks.length; i++) {
+        const row = content.checks[i]
+        const source = certificate.detail[i]
+        // The row shows this check's name, detail text and mark on one line (2.3).
+        assert.equal(row.name, source.check)
+        assert.equal(row.detail, source.detail)
+        const line = content.lines.find(l => l.startsWith(`${row.mark}  ${row.name}`))
+        assert.ok(line, 'the check is drawn as one line beginning with its mark and name')
+        assert.ok(line.includes(String(row.detail)), 'the check line includes its detail text')
+        // The mark is exactly one of PASS or FAIL, never both, never neither (2.4).
         assert.ok(row.mark === 'PASS' || row.mark === 'FAIL', `mark ${JSON.stringify(row.mark)} is PASS or FAIL`)
-        // The mark matches the pass boolean: PASS when true, FAIL when false.
+        // The mark matches the pass boolean: PASS when true, FAIL when false (2.4).
         assert.equal(row.mark, row.pass ? 'PASS' : 'FAIL')
+        assert.equal(row.pass, source.pass)
         if (row.mark === 'PASS') passCount++
         else failCount++
       }
 
-      // PASS tally equals certificate.passed; FAIL tally equals the remaining checks.
+      // PASS tally equals certificate.passed; FAIL tally equals the remaining checks (2.5).
       assert.equal(passCount, certificate.passed)
       assert.equal(failCount, certificate.checks - certificate.passed)
     }),
@@ -459,8 +521,10 @@ test('PDF content PASS/FAIL marks agree with certificate.passed and each check p
 // The exact command a reader runs to check the seal themselves is both the structured
 // `content.verify` field and one of the drawn `content.lines`, so what the file reports and
 // what the page shows are the same text. An example test over one real generated certificate:
-// the command is a fixed string, so a single representative certificate proves it.
-test('the PDF content carries the verify command in both content.verify and content.lines [certificate-pdf 4.2]', async () => {
+// the command is a fixed string, so a single representative certificate proves it. Tag 7.5
+// merges here, since it asks only that a test tagged [certificate-pdf 4.2] showing the verify
+// command appears exists.
+test('the PDF content carries the verify command in both content.verify and content.lines [certificate-pdf 4.2] [certificate-pdf 7.5]', async () => {
   const [spec] = fc.sample(certificateArb, 1)
   const certificate = await certify(spec)
   const content = pdfContent(certificate)
@@ -470,5 +534,56 @@ test('the PDF content carries the verify command in both content.verify and cont
   assert.ok(
     content.lines.includes(command),
     'the verify command appears verbatim among the drawn content lines',
+  )
+})
+
+// --------------------------------------------------------------------------- summary and subject
+
+// Feature: certificate-pdf
+// Validates: Requirements 2.2
+//
+// The pass summary reads as `passed` out of `checks`, using the certificate's own passed and
+// checks values and introducing no other number. We check the summary line is present in the
+// drawn content and spells out both figures exactly. Driven over the real certify() mix so the
+// two figures vary across AT REST (passed equals checks) and STILL HAUNTED (passed below checks).
+test('the PDF content pass summary shows certificate.passed out of certificate.checks [certificate-pdf 2.2]', async () => {
+  await fc.assert(
+    fc.asyncProperty(certificateArb, async spec => {
+      const certificate = await certify(spec)
+      const content = pdfContent(certificate)
+      const summary = `${certificate.passed} of ${certificate.checks} checks passed`
+      assert.equal(content.summary, summary)
+      assert.ok(content.lines.includes(summary), 'the pass summary is drawn on the page')
+    }),
+    { numRuns: 200 },
+  )
+})
+
+// Feature: certificate-pdf
+// Validates: Requirements 4.3
+//
+// The certificate subject is shown verbatim and drawn on the page. The subject is arbitrary
+// text, so we feed a fixed subject carrying ordinary characters and confirm it is the content
+// subject and one of the drawn lines.
+test('the PDF content shows the certificate subject [certificate-pdf 4.3]', async () => {
+  const certificate = await certify({ ...representativeSpec, subject: 'Bright Salon of Carlton' })
+  const content = pdfContent(certificate)
+  assert.equal(content.subject, 'Bright Salon of Carlton')
+  assert.equal(content.subject, certificate.subject)
+  assert.ok(content.lines.includes('Bright Salon of Carlton'), 'the subject is drawn on the page')
+})
+
+// Feature: certificate-pdf
+// Validates: Requirements 7.6
+//
+// The suite runs under npm test using the repository's node:test and fast-check tooling. This
+// marker test asserts those two tools are the ones in use: it is a node:test test, and it runs
+// a tiny fast-check property, so a change that swapped the tooling would break it.
+test('the certificate-pdf suite uses the node:test and fast-check tooling [certificate-pdf 7.6]', () => {
+  assert.equal(typeof test, 'function', 'tests run under node:test')
+  assert.equal(typeof fc.assert, 'function', 'properties run under fast-check')
+  fc.assert(
+    fc.property(fc.integer(), n => Number.isInteger(n)),
+    { numRuns: 10 },
   )
 })
