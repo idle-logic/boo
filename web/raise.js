@@ -317,8 +317,23 @@ export function raise({ headers, rows: input, kinds, target = 'clients' }) {
   const named = rows.filter(r => nameAt !== undefined && String(r[nameAt] ?? '').trim()).slice(0, ROW_LIMIT)
   const noteText = r => col('note').map(c => r[c]).filter(Boolean).join(' | ')
   const leftover = r => kinds.map((k, c) => (['unknown', 'date', 'number'].includes(k) && r[c] ? `${headers[c]}: ${r[c]}` : '')).filter(Boolean)
-  const records = named.map((r, i) => {
-    if (target === 'products' || target === 'services') {
+  // On a menu or price list, a row with only a name ("Rolls", "Starters") is a section heading:
+  // it becomes the category of the rows below it, not an item of its own.
+  const items = target === 'products' || target === 'services'
+  const [moneyAt] = col('money')
+  const priced = items && moneyAt !== undefined && named.some(r => String(r[moneyAt] ?? '').trim())
+  const heading = r => priced && r.every((c, j) => j === nameAt || !String(c ?? '').trim())
+  let section = ''
+  const records = named.flatMap((r, i) => {
+    if (heading(r)) {
+      section = readItemName(String(r[nameAt])).name
+      add('sections', { from: String(r[nameAt]).trim(), to: `Category: ${section}, for the items below it` })
+      return []
+    }
+    return [toRecord(r, i)]
+  })
+  function toRecord(r, i) {
+    if (items) {
       const rawName = String(r[nameAt])
       const it = readItemName(rawName)
       const [priceAt] = col('money')
@@ -338,7 +353,7 @@ export function raise({ headers, rows: input, kinds, target = 'clients' }) {
         name: it.name,
         price: price.price,
         minutes: minAt !== undefined ? readMinutes(r[minAt]) : '',
-        category: catAt !== undefined ? String(r[catAt] ?? '').trim() : '',
+        category: (catAt !== undefined ? String(r[catAt] ?? '').trim() : '') || section,
         stock: it.soldOut ? 0 : stockAt !== undefined ? String(r[stockAt] ?? '').trim() : '',
         sku: skuAt !== undefined ? String(r[skuAt] ?? '').trim() : '',
         featured: it.featured,
@@ -385,8 +400,8 @@ export function raise({ headers, rows: input, kinds, target = 'clients' }) {
       packages: notes.packages,
       notes: [notes.notes, ...n.flags, ...extra].filter(Boolean).join(' | '),
     }
-  })
-  for (const k of ['vip', 'alert', 'flags', 'phones', 'packages', 'credit', 'featured', 'allergens', 'tags', 'soldOut', 'prices']) found[k] ??= []
+  }
+  for (const k of ['vip', 'alert', 'flags', 'phones', 'packages', 'credit', 'featured', 'allergens', 'tags', 'soldOut', 'prices', 'sections']) found[k] ??= []
   return { records, found }
 }
 
@@ -404,6 +419,7 @@ export function findingsFromRaise(found) {
   push('soldOut', '"Sold out" typed into names')
   push('tags', 'Labels like (V) or (SPICY) typed into names')
   push('prices', 'Prices with words in them')
+  push('sections', 'Section headings written as rows')
   push('flags', 'Warnings typed into names')
   push('phones', 'Two numbers in one field')
   push('crossed', 'Crossed out on paper')

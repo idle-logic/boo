@@ -133,7 +133,7 @@ function perch(text) {
 
   pet.setSize(1)
   // Far enough out that Boo's speech bubble clears the popup too.
-  const out = 110
+  const out = 160
   const roomLeft = r.left - out - BOO_BOX - 16 > 0
   const x = roomLeft ? r.left - out : Math.min(innerWidth - 8, r.right + BOO_BOX + 8 + out)
   pet.handle({ type: 'guide', x, y: r.bottom - 70, h: 0, text })
@@ -1445,7 +1445,9 @@ function raiseChecks(table) {
   const recs = raisedRecords()
   const rowsIn = table.rows.filter(x => String(x[table.kinds.indexOf('name')] ?? '').trim()).length
   const inIdle = store[listFor()].length
-  const checks = [[`${rowsIn} ${table.recordKind}s in · ${inIdle} in Idle ${TARGETS[raised.target].label}`, rowsIn === inIdle]]
+  // Section headings ("Rolls") became categories, not records, so they are counted apart.
+  const headings = raised.found?.sections?.length ?? 0
+  const checks = [[`${rowsIn - headings} ${table.recordKind}s in${headings ? ` (+${headings} section headings)` : ''} · ${inIdle} in Idle ${TARGETS[raised.target].label}`, rowsIn - headings === inIdle]]
   if (raised.target === 'clients') {
     const pkIn = recs.flatMap(c => c.packages)
     checks.push(
@@ -1479,7 +1481,9 @@ function openExport(back = 'receipt') {
     <div id="export-result"></div>
     <button type="button" class="h-btn" id="export-back">Back</button>`
   show('export')
-  $('export-back').addEventListener('click', () => show(back))
+  // The export popup is a different size from the card before it, so Boo moves beside it.
+  requestAnimationFrame(() => perch('Pick where they are going.'))
+  $('export-back').addEventListener('click', () => (show(back), requestAnimationFrame(() => perch('Ready to bury it?'))))
   $('export').querySelectorAll('[data-preset]').forEach(b =>
     b.addEventListener('click', () => {
       const p = PRESETS.find(x => x.id === b.dataset.preset)
@@ -1519,12 +1523,14 @@ async function exportWith(label, headers) {
   const csv = exportTo(records, target, headers, map)
   const proof = proveExport(records, target, csv, map)
   const shown = headers.map((h, i) => [h, map[i]]).filter(([, f]) => f).slice(0, 7)
+  // The proof comes first: it is the point of this screen. The column matches follow.
   $('export-result').innerHTML = `<p class="h-eyebrow">${esc(label)} ${gem(Boolean(ai), ai?.model)}</p>
+    <ul class="h-proof-lines">${proof.lines.map(l => `<li class="${l.startsWith('✔') ? 'ok' : 'bad'}">${esc(l)}</li>`).join('')}</ul>
     <ul class="h-cols">${shown.map(([h, f]) => `<li><b>${esc(h)}</b><span class="arrow">←</span><em>${esc(f === 'yes' ? 'TRUE' : f)}</em><small>${esc(valueOf(records[0] ?? {}, f, target, map).slice(0, 60))}</small></li>`).join('')}</ul>
     ${headers.length > shown.length ? `<p class="h-hint">${headers.length - shown.length} of their columns left blank.</p>` : ''}
-    <ul class="h-proof-lines">${proof.lines.map(l => `<li class="${l.startsWith('✔') ? 'ok' : 'bad'}">${esc(l)}</li>`).join('')}</ul>
     <button type="button" class="h-btn primary" id="export-save">Download ${esc(label)} file</button>`
   $('export-save').addEventListener('click', () => saveFile(`${titleOf(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-import.csv`, csv))
+  requestAnimationFrame(() => perch(proof.passed === proof.checks ? 'Every row checked. Download it.' : 'Something would be lost. Look at the red line.'))
 }
 
 // ------------------------------------------------------------- the chat bar: ask Boo, or change the plan
@@ -1779,13 +1785,23 @@ function placeChat() {
     const pop = $('pop')
     const popupBottom = pop.hidden ? null : pop.getBoundingClientRect().bottom - frame.top
     const { top } = mobileChatTop({ frameHeight: frame.height, chatHeight: h, popupBottom })
+    // Netlify's badge sits at the bottom of the live site: the chat stays above it.
+    const badge = netlifyBadge()
+    const above = badge ? Math.max(10, Math.round(frame.bottom - badge.top + 8)) : 10
     if (top == null) {
       box.style.top = ``
-      box.style.bottom = `10px`
+      box.style.bottom = `${above}px`
     } else {
       box.style.top = `${top}px`
       box.style.bottom = ``
     }
+    // And Boo waits just above the chat, never on top of what you type.
+    const c = box.getBoundingClientRect()
+    const spot = perchAbovePopup({ popupTop: c.top, popupLeft: c.left, popupWidth: c.width, viewportWidth: innerWidth })
+    if (pet) {
+      pet.setSize(spot.size)
+      pet.handle({ type: 'goto', x: spot.x, y: spot.y })
+    } else boo.place(spot.x, spot.y)
   } else {
     // Desktop: existing floating behavior near Boo
     const b = pet ? pet.box : boo.box

@@ -38,6 +38,8 @@
       @media (max-height: 520px) { .h-start .h-lede { display: none; } .h-start h1 { margin-bottom: 6px; } }
       @media (max-height: 440px) { .h-start .h-drop span, .h-start .h-or, .h-start .h-eyebrow, .h-start .h-demo-line { display: none; } .h-start h1 { font-size: 18px; } .h-start .h-btn { min-height: 44px; padding: 10px; } .h-start .h-raise { margin-top: 8px; gap: 6px; } .h-start .h-drop { padding: 8px; min-height: 44px; align-content: center; } }
       @media (max-height: 440px) and (min-width: 421px) { .h-start .h-samples { grid-template-columns: repeat(4, 1fr); } }
+          /* On a phone, the phase banner sits above Netlify's badge. */
+      @media (max-width: 900px) { body.has-badge .caption { bottom: var(--badge-room, 18px); } }
     </style>
   </head>
   <body>
