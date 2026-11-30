@@ -1,12 +1,12 @@
 # Boo
 
-**Switch software. Lose nothing.** When old software dies, your data dies with it. Boo brings it back to life in new software: any old system to any new one.
+**Switch software. Lose nothing.** When old software dies, your data dies with it. Boo brings it back to life in new software: any old system to any new one. Try it live at [itsboo.netlify.app](https://itsboo.netlify.app).
 
 Old software can't hold everything, so teams hide data where it doesn't belong: credit and prepaid passes in notes, allergies in names, products sold as fake services, blocked time as fake appointments, rules as a paragraph of text. Dying software often has no export at all, and an export would copy the mess anyway. Boo reads the old app screen by screen, works out what every workaround really is, cleans it into the new app's proper fields, moves it, and proves nothing was lost.
 
 ## Try it in your browser
 
-Open the live demo from the link in this repo's About box and press **Play**. The example is a salon leaving "Slotly", a made-up booking app from 2011 that is shutting down with no export, for Idle. The same ghosts haunt CRMs, inventory, accounting and HR systems.
+Open the live demo at [itsboo.netlify.app](https://itsboo.netlify.app) and press **Play**. The example is a salon leaving "Slotly", a made-up booking app from 2011 that is shutting down with no export, for Idle. The same ghosts haunt CRMs, inventory, accounting and HR systems.
 
 Boo first asks what matters most to you. Then five phases, each waiting for you to press Next:
 

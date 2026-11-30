@@ -13,7 +13,7 @@ Everything is in [`.kiro/`](../.kiro) and [`powers/`](../powers).
 | Custom agent | `boo-migrator` | `.kiro/agents/boo-migrator.json` |
 | Skills | 3 | `.kiro/skills/` |
 | MCP server | 9 tools, 6 of them the migration engine | `mcp/server.js`, `.kiro/settings/mcp.json` |
-| Power | `boo-migrate` | `powers/boo-migrate/` |
+| Powers | built: `boo-migrate`; used: Netlify | `powers/boo-migrate/` |
 | Checks | 110 unit tests (23 of them property-based), 62 browser steps in 10 scenarios plus 3 browser properties over random screen sizes, 2 sealed certificates | `tests/`, `tests/e2e/`, `certificates/` |
 
 ## Kiro IDE
@@ -110,6 +110,12 @@ The `certificate-pdf` spec uses properties the same way: for any certificate, th
 - Nothing that needs a yes ever happens after a no.
 - A look-alike address never passes as an allowed one.
 - Boo never leaves the screen, whatever happens, and never stands on a ledge hidden behind a window.
+
+## Kiro Powers
+
+**Used: Netlify.** The live demo, [itsboo.netlify.app](https://itsboo.netlify.app), was checked through Kiro's Netlify Power instead of the dashboard. In one request the agent found the site from the GitHub repo, confirmed the production branch is `main` and that the build comes entirely from `netlify.toml` (the site's own build settings are empty), compared the latest deploy's commit with the tip of `main` and found them the same, and listed the environment variable names without their values, confirming `GEMINI_API_KEY` is set for production only. It found nothing to fix and changed nothing. As asked, it read key names, never values.
+
+**Built: `boo-migrate`**, below, so other Kiro users get Boo's engine the same way.
 
 ## Custom agent, skills and Power
 
