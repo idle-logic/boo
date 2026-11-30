@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run the tests on save",
+      "description": "When a file in web/, src/ or tests/ changes, run npm test and fix anything that fails.",
+      "trigger": "PostFileSave",
+      "matcher": "(web/.*[^/]*\\.js$|src/.*[^/]*\\.js$|tests/.*[^/]*\\.js$)",
+      "action": {
+        "type": "agent",
+        "prompt": "Run `npm test`. If anything fails, find the cause in the file that just changed and fix it, keeping the change small. Then run the tests again."
+      },
+      "enabled": true
+    }
+  ]
+}

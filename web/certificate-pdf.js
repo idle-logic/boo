@@ -289,7 +289,10 @@ function escapePdfText(text) {
  */
 function winAnsi(text) {
   let out = ''
-  for (const ch of String(text)) {
+  // Characters the built-in font lacks get a plain stand-in instead of vanishing:
+  // "Slotly → Idle" would otherwise print as "Slotly  Idle".
+  const plain = String(text).replace(/\s*→\s*/g, ' to ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...')
+  for (const ch of plain) {
     const code = ch.codePointAt(0)
     if (ch === '\t' || ch === '\n' || ch === '\r') out += ' '
     else if (code >= 0x20 && code <= 0xff) out += ch
