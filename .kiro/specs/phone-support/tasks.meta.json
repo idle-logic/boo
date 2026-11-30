@@ -359,6 +359,18 @@
         "chatSessionId": "sess_85f5264e-d3e2-465a-95a2-da139d4f7ba0",
         "timestamp": 1795969906143
       }
+    ],
+    "2.5 Shrink Boo out of a popup's way on a phone": [
+      {
+        "executionId": "d5f7bc9b-74ef-44c5-8587-2472de6a1ecb",
+        "chatSessionId": "sess_4ce381ac-c9cf-4a2e-b5a0-6e0c942670ec",
+        "timestamp": 1796014918063
+      },
+      {
+        "executionId": "d5f7bc9b-74ef-44c5-8587-2472de6a1ecb",
+        "chatSessionId": "sess_4ce381ac-c9cf-4a2e-b5a0-6e0c942670ec",
+        "timestamp": 1796015117665
+      }
     ]
   }
 }

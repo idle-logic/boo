@@ -19,7 +19,7 @@ import { certify, sha256 } from './certificate.js'
 import { certificatePdf } from './certificate-pdf.js'
 import { applyEdits, cleanEdits, storeFrom } from './edits.js'
 import { createBoo as createPet } from './pet.js'
-import { isMobile, initOrientationDetection } from './utils.js'
+import { isMobile, initOrientationDetection, perchAbovePopup } from './utils.js'
 
 const $ = id => document.getElementById(id)
 const pause = ms => new Promise(r => setTimeout(r, ms))
@@ -104,9 +104,9 @@ function free() {
 }
 
 /** Boo flies to the side of the popup that is waiting for you and offers to talk. */
-// Boo's physics box is 64x64, his speech bubble sits roughly this tall above his head.
+// Boo's physics box is 64x64. The mobile perch math (shrinking him clear of a popup) lives in
+// perchAbovePopup in utils.js; here BOO_BOX is just for the desktop side-perch offset.
 const BOO_BOX = 64
-const BUBBLE_ROOM = 44
 
 function perch(text) {
   if (!pet || $('pop').hidden) return
@@ -118,17 +118,15 @@ function perch(text) {
   // for his whole box, shrink him until he fits, with his bubble room kept clear too.
   if (isMobile()) {
     const chat = $('chat-pop')
-    const roof = Math.min(r.top, chat.hidden ? r.top : rect(chat).top)
-    const gap = 8
-    // Room from the top of the viewport down to the popup (or chat), minus the bubble.
-    const room = roof - gap - BUBBLE_ROOM
-    const size = Math.max(0.5, Math.min(1, room / BOO_BOX))
+    const { size, x, y } = perchAbovePopup({
+      popupTop: r.top,
+      popupLeft: r.left,
+      popupWidth: r.width,
+      chatTop: chat.hidden ? null : rect(chat).top,
+      viewportWidth: innerWidth,
+    })
     pet.setSize(size)
-    // Boo draws scaled up from the bottom of his 64px physics box. We want the drawn bottom
-    // to land just above the popup, so the physics box bottom (body.y + 64) sits there too.
-    const y = roof - gap - BOO_BOX
-    const x = Math.max(8, Math.min(innerWidth - BOO_BOX - 8, r.left + r.width / 2 - BOO_BOX / 2))
-    pet.handle({ type: 'guide', x, y: Math.max(gap, y), h: 0, text })
+    pet.handle({ type: 'guide', x, y, h: 0, text })
     pet.handle({ type: 'wait', text })
     return
   }

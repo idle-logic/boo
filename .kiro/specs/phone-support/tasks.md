@@ -49,7 +49,7 @@ This implementation adds full mobile responsiveness to the Boo demo, targeting 3
     - Mobile landscape: perch beside popup (wider)
     - _Requirements: 4.1, 4.3_
   
-  - [ ] 2.5 Shrink Boo out of a popup's way on a phone
+  - [x] 2.5 Shrink Boo out of a popup's way on a phone
     - Expose `setSize`/`size`/`boxAt` on the pet so his drawn box can be measured and scaled
     - When his box would overlap an open popup on a phone, shrink until it clears
     - _Requirements: 4.4_

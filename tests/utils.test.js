@@ -193,3 +193,84 @@ test('resize handler is debounced through a single timeout [phone-support 5.2]',
     global.clearTimeout = originalClearTimeout
   }
 })
+
+// --- perchAbovePopup: Boo parks above a waiting popup on a phone and shrinks to stay clear ---
+// Requirement 4.4: "WHEN a popup is waiting on a phone, THE Boo Box and his speech bubble SHALL
+// stay clear of the popup, parked above it and shrunk if there is not room."
+
+const BOO_BOX = 64
+const BUBBLE_ROOM = 44
+
+test('perchAbovePopup parks Boo above the popup at full size when there is room [phone-support 4.4]', async () => {
+  const { perchAbovePopup } = await import('../web/utils.js')
+
+  // Popup low on a tall phone: plenty of band above it.
+  const { size, x, y } = perchAbovePopup({ popupTop: 600, popupLeft: 16, popupWidth: 358, viewportWidth: 390 })
+
+  assert.strictEqual(size, 1, 'full size when the band above the popup is tall enough')
+  // Boo's box bottom (y + 64) sits above the popup top with the 8px gap.
+  assert.ok(y + BOO_BOX <= 600, `Boo box bottom ${y + BOO_BOX} must stay above popup top 600`)
+  // Centred on the popup, whole box on screen.
+  assert.ok(x >= 8 && x + BOO_BOX <= 390 - 8, `Boo box must stay on screen, got x=${x}`)
+  assert.strictEqual(x, Math.round(16 + 358 / 2 - BOO_BOX / 2), 'centred on the popup')
+})
+
+test('perchAbovePopup shrinks Boo when the band above the popup is short [phone-support 4.4]', async () => {
+  const { perchAbovePopup } = await import('../web/utils.js')
+
+  // Popup high up: only a thin band above it, so Boo cannot stay full size.
+  const tall = perchAbovePopup({ popupTop: 600, popupLeft: 16, popupWidth: 358, viewportWidth: 390 })
+  const short = perchAbovePopup({ popupTop: 90, popupLeft: 16, popupWidth: 358, viewportWidth: 390 })
+
+  assert.ok(short.size < tall.size, 'a shorter band shrinks Boo more than a tall one')
+  assert.ok(short.size >= 0.5, 'never shrinks below the tappable floor of 0.5')
+})
+
+test('perchAbovePopup accounts for an open chat that sits above the popup [phone-support 4.4]', async () => {
+  const { perchAbovePopup } = await import('../web/utils.js')
+
+  // Chat sits higher than the popup, so Boo must stay clear of the chat instead.
+  const withChat = perchAbovePopup({ popupTop: 600, popupLeft: 16, popupWidth: 358, chatTop: 200, viewportWidth: 390 })
+  const noChat = perchAbovePopup({ popupTop: 600, popupLeft: 16, popupWidth: 358, chatTop: null, viewportWidth: 390 })
+
+  assert.ok(withChat.y + BOO_BOX <= 200, 'Boo box bottom stays above the chat when the chat is higher')
+  assert.ok(withChat.size <= noChat.size, 'the higher chat roof shrinks Boo at least as much')
+})
+
+test('perchAbovePopup keeps Boo clear and on screen for any phone layout [phone-support 4.4]', async () => {
+  const { perchAbovePopup } = await import('../web/utils.js')
+
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 320, max: 899 }), // viewport width (mobile range)
+      fc.integer({ min: 40, max: 844 }), // popup top
+      fc.integer({ min: 0, max: 400 }), // popup left
+      fc.integer({ min: 100, max: 500 }), // popup width
+      fc.option(fc.integer({ min: 40, max: 844 }), { nil: null }), // chat top or none
+      (viewportWidth, popupTop, popupLeft, popupWidth, chatTop) => {
+        const { size, x, y } = perchAbovePopup({ popupTop, popupLeft, popupWidth, chatTop, viewportWidth })
+
+        const roof = chatTop == null ? popupTop : Math.min(popupTop, chatTop)
+
+        // Shrunk within bounds, never below the tappable floor, never above full size.
+        assert.ok(size >= 0.5 && size <= 1, `size ${size} out of [0.5, 1]`)
+
+        // Clear of the popup (and chat): the physics box bottom never crosses the roof,
+        // except when even a shrunk Boo cannot fit, where he is pinned to the top gap.
+        assert.ok(y >= 8, `Boo box top ${y} must not leave the top of the screen`)
+        assert.ok(y + BOO_BOX <= roof || y === 8, `Boo box bottom ${y + BOO_BOX} must stay above the roof ${roof}`)
+
+        // Whole box stays on screen horizontally.
+        assert.ok(x >= 8, `Boo box left ${x} off screen`)
+        assert.ok(x + BOO_BOX <= viewportWidth - 8, `Boo box right ${x + BOO_BOX} off screen (w=${viewportWidth})`)
+
+        // When the band is genuinely too short, he is shrunk to the floor.
+        const room = roof - 8 - BUBBLE_ROOM
+        if (room < BOO_BOX * 0.5) assert.strictEqual(size, 0.5, 'floor size when the band is too short')
+
+        return true
+      },
+    ),
+    { numRuns: 200 },
+  )
+})
